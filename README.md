@@ -2,9 +2,13 @@
 
 Everything you shipped on GitHub this year, on one page.
 
-Most "GitHub Wrapped" tools show your stats. shipyear also shows your **projects**: it finds the live site for each repo you worked on, takes a screenshot, and builds a page with story slides and a searchable gallery.
+Most "GitHub Wrapped" tools show your stats. shipyear also shows your **projects**: it finds the live site for each repo you worked on, takes a screenshot, and builds:
 
-![Three slides and the project gallery from the demo page](docs/preview.png)
+- **A story that plays itself.** Your year built out of your own screenshots, a month-by-month race between your top five projects, your streak, your busiest hour and your builder type.
+- **A poster to share.** Pick a colour and save it as a PNG.
+- **A searchable gallery** of everything you worked on, with links to the live sites.
+
+![Six slides from the demo page](docs/preview.png)
 
 ## Quick start
 

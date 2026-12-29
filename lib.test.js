@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { cleanUrl, hostKind, mergeProjects, pageData, readmeUrls, render, streak } from './lib.js';
+import { builderType, cleanUrl, hostKind, mergeProjects, pageData, readmeUrls, render, streak } from './lib.js';
 
 test('cleanUrl accepts public sites and rejects everything else', () => {
   assert.equal(cleanUrl('example.com'), 'https://example.com/');
@@ -48,4 +48,11 @@ test('unsafe titles and links are neutralised', () => {
   const page = pageData(projects, data);
   assert.equal(page.projects[0].url, null);
   assert.ok(!render('/*DATA*/null', page).includes('</script>'));
+});
+
+test('builderType picks the strongest trait and survives an empty year', () => {
+  const quiet = { projects: [], commits: 0, hours: Array(24).fill(0), streak: { length: 0 }, languages: [] };
+  assert.equal(builderType(quiet).name, 'The Builder');
+  assert.equal(builderType({ ...quiet, streak: { length: 143 } }).name, 'The Marathoner');
+  assert.equal(builderType({ ...quiet, commits: 10, hours: [5, 0, 0, 0, ...Array(20).fill(0)] }).name, 'The Night Owl');
 });

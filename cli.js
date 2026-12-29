@@ -188,6 +188,9 @@ async function main() {
     console.warn(`  No image for ${p.title} (${p.image})`);
     p.image = '';
   }
+  // A page opened from disk cannot export a canvas that used a file image, so the poster gets its own copy.
+  const top = [...result.projects].sort((a, b) => b.commits - a.commits)[0]?.image;
+  if (top && !/^https?:/.test(top)) result.cover = `data:image/${/\.jpe?g$/i.test(top) ? 'jpeg' : /\.webp$/i.test(top) ? 'webp' : 'png'};base64,${readFileSync(join(out, top)).toString('base64')}`;
   await finish(result);
   if (!opt.build) console.log(`\nCheck the links and titles in ${list}\nthen run: npx shipyear --build${opt.out ? ` --out ${opt.out}` : ''}${opt.year ? ` --year ${year}` : ''}`);
   if (result.projects.some(p => p.private)) console.log('\nThis page names private repos. Check it before you share it.');
