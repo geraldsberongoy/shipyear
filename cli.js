@@ -7,7 +7,6 @@ import { join, resolve } from 'node:path';
 import { parseArgs, promisify } from 'node:util';
 import { exportFiles, exportProject, exportVideo, hasFfmpeg } from './export.js';
 import { applyEdits, cleanUrl, mergeProjects, pageData, readmeUrls, render } from './lib.js';
-import { composeKit, composeMusic, findKey, kitScript, musicRequest } from './music.js';
 import { serve } from './server.js';
 
 const HELP = `shipyear: everything you shipped on GitHub this year, on one page
@@ -175,8 +174,8 @@ async function main() {
     saveJson(list, mergeProjects(existsSync(list) ? readJson(list) : [], data.repos, data.login));
   }
 
-  const bed = join(out, 'audio', 'bed.mp3'), sounds = join(out, 'audio', 'sounds.js'), dated = (f, name) => existsSync(f) ? `audio/${name}?${Math.round(statSync(f).mtimeMs)}` : '';
-  const write = result => { result.bed = dated(bed, 'bed.mp3'); result.sounds = dated(sounds, 'sounds.js'); writeFileSync(page, render(template, result)); };
+  const sounds = join(out, 'audio', 'sounds.js');
+  const write = result => { result.sounds = existsSync(sounds) ? `audio/sounds.js?${Math.round(statSync(sounds).mtimeMs)}` : ''; writeFileSync(page, render(template, result)); };
   // Reads projects.json into page data. Images that still need a screenshot are listed in `needed`.
   const load = refresh => {
     const result = pageData(readJson(list), data, opt.demo || opt.build || opt['include-private']), needed = [];
@@ -238,7 +237,7 @@ async function main() {
   if (opt.export) {
     if (!await hasFfmpeg()) fail('the video needs ffmpeg. Install it, then run this again.');
     console.log('Making the video...');
-    await exportVideo({ chrome, page, out, bed: existsSync(bed) && bed, progress: v => process.stdout.isTTY && process.stdout.write(`\r  ${Math.round(v * 100)}% `) });
+    await exportVideo({ chrome, page, out, progress: v => process.stdout.isTTY && process.stdout.write(`\r  ${Math.round(v * 100)}% `) });
     console.log(`\nReady to post: ${join(out, 'share')}`);
   }
   if (opt['no-open']) return;
@@ -251,11 +250,9 @@ async function main() {
     Object.assign(state, { busy: name, progress: 0, error: '' });
     work().catch(e => { state.error = e.message; }).finally(() => { state.busy = ''; });
   };
-  const idle = () => { if (state.busy) throw new Error(state.busy === 'video' ? 'Wait for the video to finish first.' : /^(music|sounds)$/.test(state.busy) ? 'Wait for the sound to finish first.' : 'Still preparing. Try again in a few seconds.'); };
-  // New sound makes the old video out of date.
-  const drop = () => { rmSync(join(out, 'share', 'reel.mp4'), { force: true }); const now = load(false).result; settleImages(now); now.slides = result.slides; now.files = result.files; write(now); };
+  const idle = () => { if (state.busy) throw new Error(state.busy === 'video' ? 'Wait for the video to finish first.' : 'Still preparing. Try again in a few seconds.'); };
   const { url } = await serve({ out, port: opt.port ? Number(opt.port) : undefined, actions: {
-    'GET state': async () => ({ ...state, ffmpeg: await hasFfmpeg(), musicKey: Boolean(await findKey()), platform: process.platform, video: existsSync(join(out, 'share', 'reel.mp4')) }),
+    'GET state': async () => ({ ...state, ffmpeg: await hasFfmpeg(), platform: process.platform, video: existsSync(join(out, 'share', 'reel.mp4')) }),
     'GET projects': () => readJson(list),
     'POST projects': edits => {
       idle();
@@ -273,37 +270,11 @@ async function main() {
         if (chrome) await makeFiles(next.result);
       });
     },
-    'POST sounds': async body => {
-      idle();
-      if (body?.remove) { rmSync(sounds, { force: true }); drop(); return { reload: true }; }
-      const key = await findKey();
-      if (!key) throw new Error('No ElevenLabs key found.');
-      idle();
-      job('sounds', async () => {
-        const kit = await composeKit({ key, progress: v => { state.progress = v; } });
-        mkdirSync(join(out, 'audio'), { recursive: true });
-        writeFileSync(sounds, kitScript(kit));
-        drop();
-      });
-    },
-    'POST music': async body => {
-      idle();
-      if (body?.remove) { rmSync(bed, { force: true }); drop(); return { reload: true }; }
-      const key = await findKey(), request = musicRequest(body ?? {});
-      if (!key) throw new Error('No ElevenLabs key found.');
-      idle();
-      job('music', async () => {
-        const track = await composeMusic({ key, request });
-        mkdirSync(join(out, 'audio'), { recursive: true });
-        writeFileSync(bed, track);
-        drop();
-      });
-    },
     'POST video': async () => {
       idle();
       if (!chrome || !await hasFfmpeg()) throw new Error('The video needs ffmpeg.');
       idle();
-      job('video', () => exportVideo({ chrome, page, out, bed: existsSync(bed) && bed, progress: v => { state.progress = v; } }));
+      job('video', () => exportVideo({ chrome, page, out, progress: v => { state.progress = v; } }));
     },
   } });
   console.log(`\nOpen in your browser: ${url}\nKeep this running to edit projects or make the video. Press Ctrl+C when you are done.`);

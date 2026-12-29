@@ -6,7 +6,6 @@ import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { zip } from './export.js';
-import { composeMusic, musicRequest } from './music.js';
 import { serve } from './server.js';
 import { applyEdits, builderType, captions, cleanUrl, projectFacts, hostKind, mergeProjects, pageData, readmeUrls, render, streak } from './lib.js';
 
@@ -113,15 +112,4 @@ test('zip writes the standard checksum and names', () => {
   const z = zip([{ name: 'a.txt', data: Buffer.from('123456789') }]);
   assert.equal(z.readUInt32LE(14), 0xcbf43926);
   assert.equal(z.toString('latin1').split('a.txt').length, 3);
-});
-
-test('music requests carry only a style and timing, and errors never show the key', async () => {
-  const marks = { pause: 17, streak: 20, reveal: 38, end: 68.6 }, request = musicRequest({ style: 'calm', marks, title: 'Secret project' });
-  assert.equal(request.music_length_ms, 68600);
-  assert.ok(request.force_instrumental && !JSON.stringify(request).includes('Secret'));
-  assert.throws(() => musicRequest({ style: 'constructor', marks }));
-  assert.throws(() => musicRequest({ style: 'calm', marks: { ...marks, end: 'x' } }));
-  const reply = (status, body) => async (url, init) => { assert.equal(init.headers['xi-api-key'], 'k123'); return new Response(body, { status }); };
-  assert.equal((await composeMusic({ key: 'k123', request, fetcher: reply(200, Buffer.alloc(2000)) })).length, 2000);
-  await assert.rejects(composeMusic({ key: 'k123', request, fetcher: reply(401, '{"detail":{"message":"bad"}}') }), e => /did not accept/.test(e.message) && !e.message.includes('k123'));
 });

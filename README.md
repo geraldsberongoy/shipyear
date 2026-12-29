@@ -44,8 +44,6 @@ To see a sample first, without logging in: `npx shipyear --demo`
 
 **Sound.** The story has a quiet score timed to the squares. Sound marks a change or a peak: your quarters as four notes, a hit on your biggest month, your streak speeding up. Moving over squares feels like paper, and pressing a day plays it. Turn it off with the speaker button or the `m` key. It is made in the browser from your data.
 
-**Recorded instruments (optional).** With an [ElevenLabs](https://elevenlabs.io) key, **Make sounds** replaces the built-in sound with recorded instruments, tuned and played by your data. On a paid plan the page can also compose a track that plays underneath. Set `ELEVENLABS_API_KEY`, or on a Mac save it in the keychain with `security add-generic-password -a "$USER" -s elevenlabs -w`. shipyear sends only a style and timing, never your projects. Their [sound](https://elevenlabs.io/creative-terms) and [music](https://elevenlabs.io/music-terms) terms apply: free plans have no commercial licence and ask for credit.
-
 To open the page again later, run `npx shipyear --build`. You can also open `shipyear-<year>/index.html` directly: downloads work, but editing and making the video need the command.
 
 ## Options
@@ -70,10 +68,10 @@ It recognises Vercel, Netlify, Cloudflare Workers and Pages, GitHub Pages, Fireb
 
 ## Privacy
 
-- It runs on your computer with your own `gh` login. Nothing is uploaded and there is no tracking. The only exception is the ElevenLabs button, if you use it.
+- It runs on your computer with your own `gh` login. Nothing is uploaded and there is no tracking.
 - The page is served on `127.0.0.1` only. Editing needs a random key that only the opened tab has.
 - Private repos are left out unless you pass `--include-private`. The contribution total comes from your GitHub calendar, so it can still count private work.
-- To share the page, upload `index.html`, `img/`, `slides/`, and `audio/` if you have it. The editing and download section hides itself on a hosted copy. Leave out `share/`, `.data.json` and `projects.json`: they also list hidden projects. If you hid a project after a build, delete its screenshot from `img/` too.
+- To share the page, upload `index.html`, `img/` and `slides/`. The editing and download section hides itself on a hosted copy. Leave out `share/`, `.data.json` and `projects.json`: they also list hidden projects. If you hid a project after a build, delete its screenshot from `img/` too.
 - The page loads its fonts from Google Fonts.
 
 ## Limits

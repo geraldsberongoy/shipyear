@@ -157,7 +157,7 @@ export async function exportFiles({ chrome, page, out, captions, cards }) {
 
 export const hasFfmpeg = () => run('ffmpeg', ['-version']).then(() => true, () => false);
 
-export async function exportVideo({ chrome, page, out, bed, progress = () => {} }) {
+export async function exportVideo({ chrome, page, out, progress = () => {} }) {
   const share = join(out, 'share');
   await withChrome(chrome, async (browser, tmp) => {
     const frames = join(tmp, 'frames'), part = join(tmp, 'reel.mp4');
@@ -181,8 +181,7 @@ export async function exportVideo({ chrome, page, out, bed, progress = () => {} 
         }
       }
     }));
-    const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-progress', 'pipe:1', '-framerate', String(FPS), '-i', join(frames, '%05d.jpg'), '-i', join(tmp, 'sound.wav'), ...(bed ? ['-i', bed] : []),
-      '-filter_complex', bed ? `[1:a]volume=1[n];[2:a]aresample=44100,volume=0.55,apad[b];[n][b]amix=inputs=2:duration=first:normalize=0,${LOUD}[a]` : `[1:a]${LOUD}[a]`, '-map', '0:v', '-map', '[a]', '-shortest', '-c:a', 'aac', '-b:a', '192k', '-c:v', 'libx264', '-crf', '18', '-preset', 'medium',
+    const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-progress', 'pipe:1', '-framerate', String(FPS), '-i', join(frames, '%05d.jpg'), '-i', join(tmp, 'sound.wav'), '-af', LOUD, '-shortest', '-c:a', 'aac', '-b:a', '192k', '-c:v', 'libx264', '-crf', '18', '-preset', 'medium',
       '-vf', 'scale=in_range=pc:out_range=tv,format=yuv420p', '-movflags', '+faststart', part], { stdio: ['ignore', 'pipe', 'pipe'] });
     let err = '';
     ff.stderr.on('data', d => { err += d; });

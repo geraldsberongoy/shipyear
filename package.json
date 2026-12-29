@@ -11,7 +11,6 @@
     "lib.js",
     "export.js",
     "server.js",
-    "music.js",
     "template.html",
     "demo.json"
   ],
