@@ -189,7 +189,7 @@ async function main() {
     p.image = '';
   }
   await finish(result);
-  if (!opt.build) console.log(`\nCheck the links and titles in ${list}\nthen run: shipyear --build${opt.out ? ` --out ${opt.out}` : ''}${opt.year ? ` --year ${year}` : ''}`);
+  if (!opt.build) console.log(`\nCheck the links and titles in ${list}\nthen run: npx shipyear --build${opt.out ? ` --out ${opt.out}` : ''}${opt.year ? ` --year ${year}` : ''}`);
   if (result.projects.some(p => p.private)) console.log('\nThis page names private repos. Check it before you share it.');
 }
 

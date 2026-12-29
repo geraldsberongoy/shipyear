@@ -12,13 +12,12 @@ You need [Node.js](https://nodejs.org) 20 or later, the [GitHub CLI](https://cli
 
 ```sh
 gh auth login
-git clone https://github.com/geraldsberongoy/shipyear
-node shipyear/cli.js
+npx shipyear
 ```
 
 The page opens when it is done. A year with about 60 projects takes one to two minutes.
 
-To see a sample first, without logging in: `node shipyear/cli.js --demo`
+To see a sample first, without logging in: `npx shipyear --demo`
 
 ## Fix the details
 
@@ -39,7 +38,7 @@ shipyear guesses titles and links, and some repo homepages are out of date. **Ch
 - List several repos in one entry to show them as one project, and delete their other entries.
 - Set `image` to a file inside the output folder, such as `img/mine.png`, to replace the screenshot.
 
-Then rebuild with `node shipyear/cli.js --build`. A later scan adds new repos and never changes your edits.
+Then rebuild with `npx shipyear --build`. A later scan adds new repos and never changes your edits.
 
 ## Options
 
@@ -75,7 +74,7 @@ It recognises Vercel, Netlify, Cloudflare Workers and Pages, GitHub Pages, Fireb
 
 ## Development
 
-There are no dependencies to install. Run the tests with `npm test`.
+There are no dependencies to install. Clone the repo, run it with `node cli.js`, and run the tests with `npm test`.
 
 ## License
 
