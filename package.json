@@ -10,6 +10,7 @@
     "cli.js",
     "lib.js",
     "export.js",
+    "server.js",
     "template.html",
     "demo.json"
   ],

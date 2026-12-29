@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -62,23 +62,36 @@ function launch(chrome, profile) {
 
 const save = (file, dataUrl) => writeFileSync(file, Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64'));
 
-// One story image per slide, stored as scripts so the page can save them even when opened from disk.
-export async function prepareStories({ chrome, page, out }) {
-  const dir = join(out, 'slides'), tmp = mkdtempSync(join(tmpdir(), 'shipyear-'));
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir);
-  const browser = launch(chrome, join(tmp, 'profile'));
-  try {
-    const url = `${pathToFileURL(page).href}#export=story`, tabs = await Promise.all([0, 1, 2].map(() => browser.open(url, 540, 960, 2)));
-    const names = (await tabs[0].js('shipyear.names')).map((n, i) => `${num(i)}-${n}`), queue = [...names.entries()];
-    await Promise.all(tabs.map(async tab => {
-      for (let q; (q = queue.shift());) {
-        await tab.js(`shipyear.show(${q[0]})`);
-        writeFileSync(join(dir, `${q[1]}.js`), `(window.shipyearSlides??={})[${q[0]}]="data:image/png;base64,${(await tab.shot()).toString('base64')}"`);
-      }
-    }));
-    return names;
-  } finally {
+const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
+const crc32 = buf => { let c = ~0; for (const b of buf) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return ~c >>> 0; };
+
+// A plain zip without compression, since images and video are already compressed.
+export function zip(files) {
+  const parts = [], index = [];
+  let at = 0;
+  for (const { name, data } of files) {
+    const n = Buffer.from(name), h = Buffer.alloc(30), c = Buffer.alloc(46), sum = crc32(data);
+    h.writeUInt32LE(0x04034b50); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x800, 6); h.writeUInt16LE(0x21, 12);
+    h.writeUInt32LE(sum, 14); h.writeUInt32LE(data.length, 18); h.writeUInt32LE(data.length, 22); h.writeUInt16LE(n.length, 26);
+    c.writeUInt32LE(0x02014b50); c.writeUInt16LE(20, 4); h.copy(c, 6, 4, 28); c.writeUInt32LE(at, 42);
+    parts.push(h, n, data); index.push(c, n);
+    at += 30 + n.length + data.length;
+  }
+  const dir = Buffer.concat(index), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10); end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(at, 16);
+  return Buffer.concat([...parts, dir, end]);
+}
+
+const filesIn = (dir, prefix = '') => readdirSync(join(dir, prefix), { withFileTypes: true }).filter(f => !f.name.startsWith('.') && !f.name.endsWith('.zip')).flatMap(f =>
+  f.isDirectory() ? filesIn(dir, join(prefix, f.name)) : [{ name: join(prefix, f.name).split(sep).join('/'), data: readFileSync(join(dir, prefix, f.name)) }]);
+const packAll = share => {
+  for (const d of ['carousel', 'stories', 'wide', 'projects']) writeFileSync(join(share, `${d}.zip`), zip(filesIn(join(share, d))));
+  writeFileSync(join(share, 'everything.zip'), zip(filesIn(share)));
+};
+
+async function withChrome(chrome, work) {
+  const tmp = mkdtempSync(join(tmpdir(), 'shipyear-')), browser = launch(chrome, join(tmp, 'profile'));
+  try { return await work(browser, tmp); } finally {
     browser.close();
     await new Promise(r => setTimeout(r, 300));
     rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
@@ -87,66 +100,72 @@ export async function prepareStories({ chrome, page, out }) {
 
 // Cards for one project, in every format.
 export async function exportProject({ chrome, page, out, index, name, stats, caption }) {
-  const dir = join(out, 'share', 'projects', name), tmp = mkdtempSync(join(tmpdir(), 'shipyear-'));
+  const dir = join(out, 'share', 'projects', name);
   mkdirSync(dir, { recursive: true });
-  const browser = launch(chrome, join(tmp, 'profile'));
-  try {
+  await withChrome(chrome, async browser => {
     const tab = await browser.open(`${pathToFileURL(page).href}#export=wide`, 1280, 720, 1);
     for (const kind of ['post', 'story', 'wide']) save(join(dir, `${kind}.png`), await tab.js(`shipyear.card(${index}, '${kind}', ${JSON.stringify(stats ?? null)})`));
-    writeFileSync(join(dir, 'caption.txt'), caption + '\n');
-    return dir;
-  } finally {
-    browser.close();
-    await new Promise(r => setTimeout(r, 300));
-    rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  }
+  });
+  writeFileSync(join(dir, 'caption.txt'), caption + '\n');
+  return dir;
 }
 
-export async function exportShare({ chrome, page, out, captions, cards, log }) {
-  const share = join(out, 'share'), tmp = mkdtempSync(join(tmpdir(), 'shipyear-')), url = pathToFileURL(page).href;
+// Everything except the video. Returns the slide names, which the page needs for its story buttons.
+export async function exportFiles({ chrome, page, out, captions, cards }) {
+  const share = join(out, 'share'), slides = join(out, 'slides'), url = pathToFileURL(page).href;
   mkdirSync(join(share, 'projects'), { recursive: true });
   for (const d of ['carousel', 'stories', 'wide']) rmSync(join(share, d), { recursive: true, force: true });
+  rmSync(slides, { recursive: true, force: true });
+  rmSync(join(share, 'reel.mp4'), { force: true }); // it shows the previous version of the page
+  mkdirSync(slides);
   for (const f of readdirSync(join(share, 'projects'))) if (/^\d\d-.*\.png$/.test(f)) rmSync(join(share, 'projects', f)); // keeps cards made with --project
-  const browser = launch(chrome, join(tmp, 'profile'));
-  try {
+  return withChrome(chrome, async (browser, tmp) => {
     const stills = async (kind, dir, w, h, scale) => {
       mkdirSync(join(share, dir));
-      const tab = await browser.open(`${url}#export=${kind}`, w, h, scale), names = await tab.js('shipyear.names'), pages = [];
+      const tab = await browser.open(`${url}#export=${kind}`, w, h, scale), names = (await tab.js('shipyear.names')).map((n, i) => `${num(i)}-${n}`), pages = [];
       for (const [i, name] of names.entries()) {
         await tab.js(`shipyear.show(${i})`);
-        writeFileSync(join(share, dir, `${num(i)}-${name}.png`), await tab.shot());
+        const png = await tab.shot();
+        writeFileSync(join(share, dir, `${name}.png`), png);
+        // The page loads these as scripts, which also works when it is opened from disk.
+        if (kind === 'story') writeFileSync(join(slides, `${name}.js`), `(window.shipyearSlides??={})[${i}]="data:image/png;base64,${png.toString('base64')}"`);
         if (kind === 'post') pages.push((await tab.shot('jpeg')).toString('base64'));
       }
       await tab.close();
-      return pages;
+      return { names, pages };
     };
-    log('Making the carousel, stories and wide images...');
-    const [pages] = await Promise.all([stills('post', 'carousel', 540, 675, 2), stills('story', 'stories', 540, 960, 2), stills('wide', 'wide', 1280, 720, 1.25)]);
-
+    const makeCards = async () => {
+      const tab = await browser.open(`${url}#export=wide`, 1280, 720, 1);
+      for (const [i, c] of cards.entries()) save(join(share, 'projects', `${num(i)}-${c.name}.png`), await tab.js(`shipyear.card(${c.index}, 'post')`));
+      await tab.close();
+      const link = await browser.open(`${url}#export=link`, 1200, 630, 1);
+      await link.js('shipyear.show(0)');
+      writeFileSync(join(share, 'link-preview.png'), await link.shot());
+      await link.close();
+    };
+    const [{ names, pages }] = await Promise.all([stills('post', 'carousel', 540, 675, 2), stills('story', 'stories', 540, 960, 2), stills('wide', 'wide', 1280, 720, 1.25), makeCards()]);
     const doc = join(tmp, 'doc.html');
     writeFileSync(doc, `<style>@page{size:1080px 1350px;margin:0}body{margin:0}img{display:block;width:1080px;height:1350px;break-after:page}img:last-child{break-after:auto}</style>${
       pages.map(p => `<img src="data:image/jpeg;base64,${p}">`).join('')}`);
     const pdf = await browser.open(pathToFileURL(doc).href, 1080, 1350, 1);
     writeFileSync(join(share, 'carousel.pdf'), Buffer.from((await pdf.cmd('Page.printToPDF', { preferCSSPageSize: true, printBackground: true })).data, 'base64'));
-    await pdf.close();
-    const maker = await browser.open(`${url}#export=wide`, 1280, 720, 1);
-    for (const [i, c] of cards.entries()) save(join(share, 'projects', `${num(i)}-${c.name}.png`), await maker.js(`shipyear.card(${c.index}, 'post')`));
-    await maker.close();
-    const link = await browser.open(`${url}#export=link`, 1200, 630, 1);
-    await link.js('shipyear.show(0)');
-    writeFileSync(join(share, 'link-preview.png'), await link.shot());
-    await link.close();
     writeFileSync(join(share, 'captions.txt'), captions);
+    packAll(share);
+    return names;
+  });
+}
 
-    const ffmpeg = await run('ffmpeg', ['-version']).then(() => true, () => false);
-    if (!ffmpeg) return { share, video: false };
-    const frames = join(tmp, 'frames');
+export const hasFfmpeg = () => run('ffmpeg', ['-version']).then(() => true, () => false);
+
+export async function exportVideo({ chrome, page, out, progress = () => {} }) {
+  const share = join(out, 'share');
+  await withChrome(chrome, async (browser, tmp) => {
+    const frames = join(tmp, 'frames'), part = join(tmp, 'reel.mp4');
     mkdirSync(frames);
-    const tabs = await Promise.all(Array.from({ length: 4 }, () => browser.open(`${url}#export=film`, 540, 960, 2)));
+    const tabs = await Promise.all(Array.from({ length: 4 }, () => browser.open(`${pathToFileURL(page).href}#export=film`, 540, 960, 2)));
     const times = await tabs[0].js('shipyear.times'), settle = await tabs[0].js('shipyear.settle'), queue = [];
     let n = 0, done = 0;
     times.forEach((ms, slide) => { queue.push({ slide, start: n, count: Math.round(ms / 1000 * FPS) }); n += queue.at(-1).count; });
-    log(`Filming ${Math.round(n / FPS)} seconds of video...`);
     await Promise.all(tabs.map(async tab => {
       for (let q; (q = queue.shift());) {
         await tab.js(`shipyear.show(${q.slide})`);
@@ -157,17 +176,17 @@ export async function exportShare({ chrome, page, out, captions, cards, log }) {
             frame = await tab.shot('jpeg');
           }
           writeFileSync(join(frames, `${String(q.start + f).padStart(5, '0')}.jpg`), frame);
-          if (process.stdout.isTTY) process.stdout.write(`\r  ${Math.round(++done / n * 100)}% `);
+          progress(++done / n * 0.8);
         }
       }
     }));
-    if (process.stdout.isTTY) process.stdout.write('\r\x1b[K');
-    await run('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(frames, '%05d.jpg'), '-c:v', 'libx264', '-crf', '18', '-preset', 'medium',
-      '-vf', 'scale=in_range=pc:out_range=tv,format=yuv420p', '-movflags', '+faststart', join(share, 'reel.mp4')]);
-    return { share, video: true };
-  } finally {
-    browser.close();
-    await new Promise(r => setTimeout(r, 300));
-    rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  }
+    const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-progress', 'pipe:1', '-framerate', String(FPS), '-i', join(frames, '%05d.jpg'), '-c:v', 'libx264', '-crf', '18', '-preset', 'medium',
+      '-vf', 'scale=in_range=pc:out_range=tv,format=yuv420p', '-movflags', '+faststart', part], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let err = '';
+    ff.stderr.on('data', d => { err += d; });
+    ff.stdout.on('data', d => { const m = [...String(d).matchAll(/frame=(\d+)/g)].at(-1); if (m) progress(0.8 + Math.min(1, m[1] / n) * 0.2); });
+    await new Promise((resolve, reject) => { ff.on('error', reject); ff.on('close', c => c ? reject(new Error(`ffmpeg failed: ${err.trim().slice(-300)}`)) : resolve()); });
+    copyFileSync(part, join(share, 'reel.mp4'));
+  });
+  packAll(share);
 }

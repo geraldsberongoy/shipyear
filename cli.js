@@ -5,24 +5,29 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs, promisify } from 'node:util';
-import { exportProject, exportShare, prepareStories } from './export.js';
-import { captions, cleanUrl, mergeProjects, pageData, readmeUrls, render } from './lib.js';
+import { exportFiles, exportProject, exportVideo, hasFfmpeg } from './export.js';
+import { applyEdits, cleanUrl, mergeProjects, pageData, readmeUrls, render } from './lib.js';
+import { serve } from './server.js';
 
 const HELP = `shipyear: everything you shipped on GitHub this year, on one page
 
-  npx shipyear                  scan GitHub, take screenshots, build the page
-  npx shipyear --build          rebuild from your edited projects.json, without scanning
-  npx shipyear --demo           build a sample page, no GitHub login needed
-  npx shipyear --build --export make images, a PDF, a video and captions to post
+  npx shipyear           scan GitHub, take screenshots, build the page and open it
+  npx shipyear --build   open last time's page again, without scanning
+  npx shipyear --demo    try it with sample data, no GitHub login needed
+
+The page has everything else: edit projects, design a poster, download files and
+make the video. Keep the command running while you edit or make the video.
 
   --year <yyyy>        year to cover (default: this year, or last year in January)
   --include-private    include private repos (off by default)
-  --export             also make share files in the share folder (video needs ffmpeg)
-  --project <name>     make cards for one project (post, story and wide)
-  --stats <list>       stats for that card: commits,prs,days,share,months,language
   --refresh            retake every screenshot
   --out <folder>       output folder (default: shipyear-<year>)
-  --no-open            do not open the page when done
+
+For scripts:
+  --no-open            build and stop, without opening the page
+  --export             also make the video (needs ffmpeg)
+  --project <name>     make cards for one project (post, story and wide)
+  --stats <list>       stats for that card: commits,prs,days,share,months,language
   -h, --help           show this help`;
 
 const run = promisify(execFile);
@@ -137,7 +142,7 @@ async function main() {
   let opt;
   try {
     opt = parseArgs({ options: {
-      year: { type: 'string' }, out: { type: 'string' }, build: { type: 'boolean' }, demo: { type: 'boolean' }, refresh: { type: 'boolean' }, export: { type: 'boolean' }, project: { type: 'string' }, stats: { type: 'string' },
+      year: { type: 'string' }, out: { type: 'string' }, build: { type: 'boolean' }, demo: { type: 'boolean' }, refresh: { type: 'boolean' }, export: { type: 'boolean' }, project: { type: 'string' }, stats: { type: 'string' }, serve: { type: 'boolean' }, port: { type: 'string' },
       'include-private': { type: 'boolean' }, 'no-open': { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } }).values;
   } catch (e) { fail(e.message + '\n\n' + HELP); }
   if (opt.help) return console.log(HELP);
@@ -148,54 +153,16 @@ async function main() {
   const page = join(out, 'index.html'), list = join(out, 'projects.json'), cache = join(out, '.data.json');
   mkdirSync(join(out, 'img'), { recursive: true });
   const template = readFileSync(here('template.html'), 'utf8');
-  const finish = async data => {
-    writeFileSync(page, render(template, data));
-    const slug = p => p.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
-    const chrome = findChrome();
-    if (chrome) {
-      console.log('Preparing a story image of each slide...');
-      try {
-        data.slides = await prepareStories({ chrome, page, out });
-        writeFileSync(page, render(template, data));
-      } catch (e) { console.warn(`  Skipped: ${e.message}`); }
-    }
-    console.log(`\nDone: ${data.projects.length} projects, ${data.projects.filter(p => p.url).length} live.\n  ${page}`);
-    if ((opt.export || opt.project) && !chrome) fail('--export and --project need Chrome, Edge or Brave. Set CHROME_PATH to point to one.');
-    if (opt.project) {
-      const q = opt.project.toLowerCase(), names = p => [p.title, ...p.repos, ...p.repos.map(r => r.split('/')[1])].map(v => v.toLowerCase());
-      const exact = data.projects.filter(p => names(p).includes(q)), hits = exact.length ? exact : data.projects.filter(p => names(p).some(v => v.includes(q)));
-      if (hits.length !== 1) fail(hits.length ? `"${opt.project}" matches several projects: ${hits.map(p => p.title).join(', ')}` : `no project matches "${opt.project}"`);
-      const p = hits[0], stats = opt.stats?.split(',').map(v => v.trim()), bad = stats?.filter(v => !p.stats.some(x => x.id === v));
-      if (bad?.length) fail(`${p.title} has no stat called ${bad.join(', ')}. Choose from: ${p.stats.map(x => x.id).join(', ')}`);
-      const dir = await exportProject({ chrome, page, out, index: data.projects.indexOf(p), name: slug(p), stats, caption: p.caption });
-      console.log(`\nReady to post: ${dir}\n  post.png, story.png, wide.png, caption.txt`);
-      if (p.private) console.log('  This project is from a private repo. Check the card before you share it.');
-    }
-    if (opt.export) {
-      const c = captions(data);
-      const { share, video } = await exportShare({ chrome, page, out, cards: [...data.projects].sort((a, b) => b.commits - a.commits).filter(p => p.commits).slice(0, 10).map(p => ({ index: data.projects.indexOf(p), name: slug(p) })), log: m => console.log(m), captions: `X\n\n${c.x}\n\n\nLINKEDIN\n\n${c.linkedin}\n\n\nINSTAGRAM\n\n${c.instagram}\n` });
-      console.log(`\nReady to post: ${share}
-  carousel.pdf   LinkedIn (upload as a document)
-  carousel/      Instagram carousel
-  reel.mp4       Reels, TikTok, Shorts${video ? '' : ' (skipped: install ffmpeg to get it)'}
-  projects/      a card for each of your top projects
-  stories/       Instagram and Facebook stories
-  wide/          X and slide decks
-  captions.txt   text for each one`);
-    }
-    if (!opt['no-open']) {
-      const [cmd, ...args] = { darwin: ['open'], win32: ['explorer'] }[process.platform] ?? ['xdg-open'];
-      await run(cmd, [...args, page]).catch(() => {});
-    }
-  };
-
-  if (opt.demo) {
-    const { projects, data } = readJson(here('demo.json'));
-    return finish(pageData(projects, data));
-  }
+  const slug = p => p.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
+  const chrome = findChrome();
+  if ((opt.export || opt.project) && !chrome) fail('--export and --project need Chrome, Edge or Brave. Set CHROME_PATH to point to one.');
 
   let data;
-  if (opt.build) {
+  if (opt.demo) {
+    const demo = readJson(here('demo.json'));
+    saveJson(cache, data = { ...demo.data, demo: true });
+    saveJson(list, demo.projects);
+  } else if (opt.build) {
     if (!existsSync(cache) || !existsSync(list)) fail(`nothing to build in ${out}. Run shipyear without --build first.`);
     data = readJson(cache);
   } else {
@@ -204,35 +171,110 @@ async function main() {
     console.log(`Reading your ${year} on GitHub...`);
     data = await scan(year, opt['include-private']);
     saveJson(cache, data);
+    saveJson(list, mergeProjects(existsSync(list) ? readJson(list) : [], data.repos, data.login));
   }
-  let projects = existsSync(list) ? readJson(list) : [];
-  if (!opt.build) saveJson(list, projects = mergeProjects(projects, data.repos, data.login));
 
-  const result = pageData(projects, data, opt.build || opt['include-private']);
-  const needed = [];
-  for (const p of result.projects) {
-    if (p.image || !p.url) continue;
-    p.image = `img/${new URL(p.url).hostname}-${createHash('sha1').update(p.url).digest('hex').slice(0, 6)}.png`;
-    if (opt.refresh || !existsSync(join(out, p.image))) needed.push(p);
+  const write = result => writeFileSync(page, render(template, result));
+  // Reads projects.json into page data. Images that still need a screenshot are listed in `needed`.
+  const load = refresh => {
+    const result = pageData(readJson(list), data, opt.demo || opt.build || opt['include-private']), needed = [];
+    for (const p of result.projects) {
+      if (!p.image && p.url && !data.demo) {
+        p.image = `img/${new URL(p.url).hostname}-${createHash('sha1').update(p.url).digest('hex').slice(0, 6)}.png`;
+        if (refresh || !existsSync(join(out, p.image))) needed.push(p);
+      }
+    }
+    return { result, needed };
+  };
+  const settleImages = result => {
+    for (const p of result.projects) if (p.image && !/^https?:/.test(p.image)) {
+      if (!existsSync(join(out, p.image))) { p.image = ''; continue; }
+      // A page opened from disk cannot save a canvas that used a file image, so each image gets a script copy to load on demand.
+      const type = /\.jpe?g$/i.test(p.image) ? 'jpeg' : /\.webp$/i.test(p.image) ? 'webp' : 'png';
+      writeFileSync(join(out, p.image + '.js'), `(window.shipyearImages??={})[${JSON.stringify(p.image)}]="data:image/${type};base64,${readFileSync(join(out, p.image)).toString('base64')}"`);
+    }
+  };
+  const shootAll = async needed => {
+    if (needed.length && !chrome) return console.warn('No Chrome, Edge or Brave found, so there are no screenshots or files to share. Set CHROME_PATH to point to one.');
+    if (needed.length) {
+      console.log(`Taking ${needed.length} screenshots...`);
+      await pool(needed, 5, p => shoot(chrome, p.url, join(out, p.image)));
+    }
+  };
+  const makeFiles = async result => {
+    const c = result.captions, cards = [...result.projects].sort((a, b) => b.commits - a.commits).filter(p => p.commits).slice(0, 10);
+    result.slides = await exportFiles({ chrome, page, out, cards: cards.map(p => ({ index: result.projects.indexOf(p), name: slug(p) })),
+      captions: `X\n\n${c.x}\n\n\nLINKEDIN\n\n${c.linkedin}\n\n\nINSTAGRAM\n\n${c.instagram}\n` });
+    result.files = true;
+    write(result);
+  };
+
+  let { result, needed } = load(opt.refresh);
+  await shootAll(needed);
+  for (const p of needed) if (!existsSync(join(out, p.image))) console.warn(`  No screenshot for ${p.title} (${p.url})`);
+  settleImages(result);
+  write(result);
+  if (chrome) {
+    console.log('Making your stories, carousel, PDF and cards...');
+    await makeFiles(result).catch(e => console.warn(`  Could not make them: ${e.message}`));
   }
-  const chrome = findChrome();
-  if (needed.length && !chrome) console.warn('No Chrome, Edge or Brave found, so there are no screenshots. Set CHROME_PATH to point to one.');
-  else if (needed.length) {
-    console.log(`Taking ${needed.length} screenshots...`);
-    await pool(needed, 5, p => shoot(chrome, p.url, join(out, p.image)));
-  }
-  for (const p of result.projects) if (p.image && !/^https?:/.test(p.image) && !existsSync(join(out, p.image))) {
-    console.warn(`  No image for ${p.title} (${p.image})`);
-    p.image = '';
-  }
-  // A page opened from disk cannot export a canvas that used a file image, so each image gets a script copy to load on demand.
-  for (const p of result.projects) if (p.image && !/^https?:/.test(p.image)) {
-    const type = /\.jpe?g$/i.test(p.image) ? 'jpeg' : /\.webp$/i.test(p.image) ? 'webp' : 'png';
-    writeFileSync(join(out, p.image + '.js'), `(window.shipyearImages??={})[${JSON.stringify(p.image)}]="data:image/${type};base64,${readFileSync(join(out, p.image)).toString('base64')}"`);
-  }
-  await finish(result);
-  if (!opt.build) console.log(`\nCheck the links and titles in ${list}\nthen run: npx shipyear --build${opt.out ? ` --out ${opt.out}` : ''}${opt.year ? ` --year ${year}` : ''}`);
+  console.log(`\nDone: ${result.projects.length} projects, ${result.projects.filter(p => p.url).length} live.\n  ${page}`);
   if (result.projects.some(p => p.private)) console.log('\nThis page names private repos. Check it before you share it.');
+
+  if (opt.project) {
+    const q = opt.project.toLowerCase(), names = p => [p.title, ...p.repos, ...p.repos.map(r => r.split('/')[1])].map(v => v.toLowerCase());
+    const exact = result.projects.filter(p => names(p).includes(q)), hits = exact.length ? exact : result.projects.filter(p => names(p).some(v => v.includes(q)));
+    if (hits.length !== 1) fail(hits.length ? `"${opt.project}" matches several projects: ${hits.map(p => p.title).join(', ')}` : `no project matches "${opt.project}"`);
+    const p = hits[0], stats = opt.stats?.split(',').map(v => v.trim()), bad = stats?.filter(v => !p.stats.some(x => x.id === v));
+    if (bad?.length) fail(`${p.title} has no stat called ${bad.join(', ')}. Choose from: ${p.stats.map(x => x.id).join(', ')}`);
+    const dir = await exportProject({ chrome, page, out, index: result.projects.indexOf(p), name: slug(p), stats, caption: p.caption });
+    console.log(`\nReady to post: ${dir}\n  post.png, story.png, wide.png, caption.txt`);
+  }
+  if (opt.export) {
+    if (!await hasFfmpeg()) fail('the video needs ffmpeg. Install it, then run this again.');
+    console.log('Making the video...');
+    await exportVideo({ chrome, page, out, progress: v => process.stdout.isTTY && process.stdout.write(`\r  ${Math.round(v * 100)}% `) });
+    console.log(`\nReady to post: ${join(out, 'share')}`);
+  }
+  if (opt['no-open']) return;
+  const openUrl = target => { const [cmd, ...args] = { darwin: ['open'], win32: ['explorer'] }[process.platform] ?? ['xdg-open']; return run(cmd, [...args, target]).catch(() => {}); };
+  if (!process.stdout.isTTY && !opt.serve) return openUrl(page);
+
+  // The page asks for work while this command runs. One job at a time.
+  const state = { busy: '', progress: 0, error: '' };
+  const job = (name, work) => {
+    Object.assign(state, { busy: name, progress: 0, error: '' });
+    work().catch(e => { state.error = e.message; }).finally(() => { state.busy = ''; });
+  };
+  const idle = () => { if (state.busy) throw new Error(state.busy === 'video' ? 'Wait for the video to finish first.' : 'Still preparing. Try again in a few seconds.'); };
+  const { url } = await serve({ out, port: opt.port ? Number(opt.port) : undefined, actions: {
+    'GET state': async () => ({ ...state, ffmpeg: await hasFfmpeg(), platform: process.platform, video: existsSync(join(out, 'share', 'reel.mp4')) }),
+    'GET projects': () => readJson(list),
+    'POST projects': edits => {
+      idle();
+      saveJson(list, applyEdits(readJson(list), edits));
+      const next = load(false), fresh = next.needed;
+      settleImages(next.result);
+      write(next.result);
+      job('files', async () => {
+        if (fresh.length) {
+          await shootAll(fresh);
+          Object.assign(next, load(false));
+          settleImages(next.result);
+          write(next.result);
+        }
+        if (chrome) await makeFiles(next.result);
+      });
+    },
+    'POST video': async () => {
+      idle();
+      if (!chrome || !await hasFfmpeg()) throw new Error('The video needs ffmpeg.');
+      idle();
+      job('video', () => exportVideo({ chrome, page, out, progress: v => { state.progress = v; } }));
+    },
+  } });
+  console.log(`\nOpen in your browser: ${url}\nKeep this running to edit projects or make the video. Press Ctrl+C when you are done.`);
+  if (!opt.serve) await openUrl(url);
 }
 
 main().catch(e => fail(e.stderr?.trim() || e.message));

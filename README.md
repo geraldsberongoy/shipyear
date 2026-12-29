@@ -24,49 +24,25 @@ The page opens when it is done. A year with about 60 projects takes one to two m
 
 To see a sample first, without logging in: `npx shipyear --demo`
 
-## Fix the details
+## What you can do on the page
 
-shipyear guesses titles and links, and some repo homepages are out of date. **Check every link before you share the page.** Edit `shipyear-<year>/projects.json`:
+`npx shipyear` opens your page and keeps running, so the page can do the rest. Press Ctrl+C when you are done.
 
-```json
-{
-  "title": "Tidepool",
-  "description": "Tide times for nearby beaches.",
-  "url": "https://tidepool.example",
-  "image": "",
-  "hide": false,
-  "repos": ["sam/tidepool-web", "sam/tidepool-api"]
-}
-```
-
-- Set `hide` to `true` to leave a project out.
-- List several repos in one entry to show them as one project, and delete their other entries.
-- Set `image` to a file inside the output folder, such as `img/mine.png`, to replace the screenshot.
-
-Then rebuild with `npx shipyear --build`. A later scan adds new repos and never changes your edits.
-
-## Share it
-
-`npx shipyear --build --export` makes everything you need to post, in `shipyear-<year>/share/`:
+- **Edit projects.** Rename, hide, relink, combine or separate them. shipyear guesses names and links, and some repo homepages are out of date, so **check every link before you share**.
+- **Make it yours.** Design a poster on the last slide, or a card for any project.
+- **Download.** Everything is ready when the page opens:
 
 | File | Where it goes |
 | --- | --- |
-| `carousel.pdf` | LinkedIn, uploaded as a document |
-| `carousel/` | Instagram carousel (1080×1350) |
-| `reel.mp4` | Reels, TikTok and Shorts (1080×1920, no sound). Needs [ffmpeg](https://ffmpeg.org) |
-| `stories/` | Instagram and Facebook stories (1080×1920) |
-| `wide/` | X and slide decks (1600×900) |
-| `projects/` | A card for each of your top 10 projects |
-| `link-preview.png` | The preview image if you host the page (1200×630) |
-| `captions.txt` | Text for X, LinkedIn and Instagram |
+| LinkedIn carousel | A PDF. Upload it as a document |
+| Instagram carousel | 1080×1350 images |
+| Stories | 1080×1920 images. Any slide also has its own button |
+| Wide images | 1600×900, for X and slide decks |
+| Project cards | Your top 10 projects |
+| Captions | Text for X, LinkedIn and Instagram |
+| Video | 1080×1920, no sound. Press **Make video**. It needs [ffmpeg](https://ffmpeg.org) and takes under a minute on most laptops |
 
-**One slide at a time:** select **Save as story** on any slide to get it as a 1080×1920 image. On a phone, it opens the share sheet.
-
-**One project at a time:** select **Make a card** under any project on the page. Pick a headline, up to four stats, a format and a look, then save it. Or from the terminal:
-
-```sh
-npx shipyear --build --project tidepool --stats commits,days,language
-```
+To open the page again later, run `npx shipyear --build`. You can also open `shipyear-<year>/index.html` directly: downloads work, but editing and making the video need the command.
 
 ## Options
 
@@ -74,14 +50,12 @@ npx shipyear --build --project tidepool --stats commits,days,language
 | --- | --- |
 | `--year <yyyy>` | Year to cover. Default: this year, or last year in January |
 | `--include-private` | Include private repos |
-| `--build` | Rebuild from `projects.json` without scanning |
-| `--export` | Also make images, a PDF, a video and captions |
-| `--project <name>` | Make cards for one project |
-| `--stats <list>` | Stats for that card: `commits`, `prs`, `days`, `share`, `months`, `language` |
+| `--build` | Open the last page again without scanning GitHub |
+| `--demo` | Try it with sample data |
 | `--refresh` | Retake every screenshot |
 | `--out <folder>` | Output folder. Default: `shipyear-<year>` |
-| `--no-open` | Do not open the page when done |
-| `--demo` | Build a sample page |
+
+For scripts: `--no-open` builds and stops, `--export` also makes the video, and `--project <name> --stats commits,days` makes cards for one project. The files are in `shipyear-<year>/share/`. A later scan adds new repos to `projects.json` and never changes your edits.
 
 ## Where links come from
 
@@ -92,9 +66,10 @@ It recognises Vercel, Netlify, Cloudflare Workers and Pages, GitHub Pages, Fireb
 
 ## Privacy
 
-- It runs on your computer with your own `gh` login. There is no server and no tracking.
+- It runs on your computer with your own `gh` login. Nothing is uploaded and there is no tracking.
+- The page is served on `127.0.0.1` only. Editing needs a random key that only the opened tab has.
 - Private repos are left out unless you pass `--include-private`. The contribution total comes from your GitHub calendar, so it can still count private work.
-- To share the page, upload `index.html`, `img/` and `slides/`. Leave out `.data.json` and `projects.json`: they also list hidden projects. If you hid a project after a build, delete its screenshot from `img/` too.
+- To share the page, upload `index.html`, `img/` and `slides/`. The editing and download section hides itself on a hosted copy. Leave out `share/`, `.data.json` and `projects.json`: they also list hidden projects. If you hid a project after a build, delete its screenshot from `img/` too.
 - The page loads its fonts from Google Fonts.
 
 ## Limits

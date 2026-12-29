@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { builderType, captions, cleanUrl, projectFacts, hostKind, mergeProjects, pageData, readmeUrls, render, streak } from './lib.js';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { zip } from './export.js';
+import { serve } from './server.js';
+import { applyEdits, builderType, captions, cleanUrl, projectFacts, hostKind, mergeProjects, pageData, readmeUrls, render, streak } from './lib.js';
 
 test('cleanUrl accepts public sites and rejects everything else', () => {
   assert.equal(cleanUrl('example.com'), 'https://example.com/');
@@ -69,4 +75,41 @@ test('projectFacts leads with the strongest stat and drops empty ones', () => {
   assert.equal(f.hooks[0], '40 commits in 3 days');
   assert.deepEqual(f.stats.map(s => s.id), ['commits', 'days', 'share', 'months']);
   assert.equal(projectFacts({ ...p, commits: 0, span: 0, activeDays: 0, monthly: Array(12).fill(0) }, 9, { year: 2026, commits: 0 }).hooks[0], 'What I worked on in 2026');
+});
+
+test('applyEdits renames, hides, combines and separates without touching the original', () => {
+  const list = [{ title: 'A', description: '', url: '', image: '', hide: false, repos: ['me/a'] }, { title: 'B', description: '', url: '', image: '', hide: false, repos: ['me/b', 'me/c-d'] }];
+  const out = applyEdits(list, [{ i: 0, title: ' New ', url: 'example.com', hide: true }, { i: 1, split: true }]);
+  assert.deepEqual(out.map(p => [p.title, p.url, p.hide, p.repos]), [['New', 'https://example.com/', true, ['me/a']], ['B', '', false, ['me/b']], ['C d', '', false, ['me/c-d']]]);
+  assert.deepEqual(applyEdits(list, [{ i: 0, into: 1 }]).map(p => p.repos), [['me/b', 'me/c-d', 'me/a']]);
+  assert.equal(list[0].title, 'A');
+  for (const bad of [[{ i: 9 }], [{ i: 0, title: '' }], [{ i: 0, url: 'javascript:alert(1)' }], [{ i: 0, into: 0 }], [{ i: 0, into: 1 }, { i: 1, into: 0 }], 'x']) assert.throws(() => applyEdits(list, bad));
+});
+
+test('the local server guards its key, its host and its files', async t => {
+  const out = mkdtempSync(join(tmpdir(), 'shipyear-test-'));
+  mkdirSync(join(out, 'share'));
+  for (const f of ['index.html', 'projects.json', '.data.json', 'share/a.txt']) writeFileSync(join(out, f), f);
+  const { server, key } = await serve({ out, port: 0, actions: { 'POST echo': b => b } }), { port } = server.address();
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const ask = (path, { method = 'GET', headers = {}, body } = {}) => new Promise((ok, no) => {
+    const r = request({ host: '127.0.0.1', port, path, method, headers }, res => { let d = ''; res.on('data', c => { d += c; }); res.on('end', () => ok({ code: res.statusCode, d, h: res.headers })); });
+    r.on('error', no); r.end(body);
+  });
+  const code = async (...a) => (await ask(...a)).code;
+  assert.equal((await ask('/')).d, 'index.html');
+  assert.equal((await ask('/')).h['cross-origin-resource-policy'], 'same-origin');
+  assert.equal(await code('/share/a.txt'), 200);
+  for (const p of ['/projects.json', '/.data.json', '/share/../projects.json', '/share/%2e%2e/projects.json', '/share/..%2f.data.json', '/share/..%5c.data.json', '/share//../projects.json', '/share/.hidden', '/%2e%2e/x']) assert.equal(await code(p), 404, p);
+  assert.equal(await code('/', { headers: { host: 'evil.example' } }), 403);
+  assert.equal(await code('/api/echo', { method: 'POST', body: '{}' }), 403);
+  assert.equal(await code('/api/echo', { method: 'POST', headers: { 'x-shipyear': 'f'.repeat(48) }, body: '{}' }), 403);
+  assert.equal((await ask('/api/echo', { method: 'POST', headers: { 'x-shipyear': key }, body: '{"a":1}' })).d, '{"a":1}');
+  assert.equal(await code('/api/echo', { method: 'POST', headers: { 'x-shipyear': key }, body: '{' }), 400);
+});
+
+test('zip writes the standard checksum and names', () => {
+  const z = zip([{ name: 'a.txt', data: Buffer.from('123456789') }]);
+  assert.equal(z.readUInt32LE(14), 0xcbf43926);
+  assert.equal(z.toString('latin1').split('a.txt').length, 3);
 });

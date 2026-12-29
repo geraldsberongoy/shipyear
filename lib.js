@@ -66,6 +66,31 @@ export function mergeProjects(existing, repos, login) {
   return out;
 }
 
+// Applies the edits made in the page to projects.json. Throws on anything it cannot use, and changes nothing then.
+export function applyEdits(projects, edits) {
+  if (!Array.isArray(edits)) throw new Error('Edits must be a list');
+  const out = structuredClone(projects), gone = new Set(), extra = [], text = (v, max) => { if (typeof v !== 'string' || v.length > max) throw new Error('That text is too long'); return v.trim(); };
+  const at = i => { if (!Number.isInteger(i) || !out[i]) throw new Error('That project no longer exists. Reload the page.'); return out[i]; };
+  for (const e of edits) {
+    const p = at(e.i);
+    if (e.title !== undefined && !(p.title = text(e.title, 80))) throw new Error('A project needs a name');
+    if (e.description !== undefined) p.description = text(e.description, 300);
+    if (e.hide !== undefined) p.hide = Boolean(e.hide);
+    if (e.url !== undefined) {
+      const raw = text(e.url, 500), url = raw && cleanUrl(raw);
+      if (raw && !url) throw new Error(`"${raw}" is not a public web address`);
+      p.url = url;
+    }
+    if (e.split) extra.push(...p.repos.splice(1).map(r => ({ title: title(r), description: '', url: '', image: '', hide: false, repos: [r] })));
+  }
+  for (const e of edits) if (e.into !== undefined) {
+    if (e.into === e.i || edits.some(o => o.i === e.into && o.into !== undefined)) throw new Error('Combine projects into one that stays');
+    at(e.into).repos.push(...at(e.i).repos);
+    gone.add(e.i);
+  }
+  return [...out.filter((_, i) => !gone.has(i)), ...extra];
+}
+
 const count = list => {
   const m = new Map();
   for (const k of list) if (k) m.set(k, (m.get(k) ?? 0) + 1);
@@ -119,7 +144,8 @@ export function pageData(projects, data, includePrivate = true) {
     owners: new Set(used.map(r => r.name.split('/')[0])).size, repos: used.length,
   };
   page.type = builderType(page);
-  page.caption = captions(page).x;
+  page.captions = captions(page);
+  page.caption = page.captions.x;
   [...list].sort((a, b) => b.commits - a.commits).forEach((p, i) => { Object.assign(p, projectFacts(p, i + 1, page)); p.caption = projectCaption(p); });
   return page;
 }
