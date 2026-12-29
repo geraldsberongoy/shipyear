@@ -1,5 +1,7 @@
 # shipyear
 
+**[Website](https://shipyear.vercel.app)** · **[Play a sample year](https://shipyear.vercel.app/example/index.html)**
+
 Everything you shipped on GitHub this year, on one page.
 
 Most "GitHub Wrapped" tools show your stats. shipyear also shows your **projects**: it finds the live site for each repo you worked on, takes a screenshot, and builds:
