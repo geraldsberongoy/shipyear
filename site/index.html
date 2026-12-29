@@ -70,7 +70,7 @@ footer{padding:36px var(--g) 48px;display:flex;flex-wrap:wrap;gap:10px 30px;just
  <div class="tx over"><h1>Your year on GitHub, with the projects in it.</h1><p class="soft">shipyear finds the sites you built, takes a picture of each one, and turns your year into a story you can play.</p>
  <div class="cmd lap"><code>npx shipyear</code><button data-copy="npx shipyear">Copy</button></div>
  <div class="cta"><a class="btn go" href="example/index.html">Play a sample year</a><button class="btn ph" id="send">Send to my laptop</button></div><p class="say" role="status" id="say"></p></div>
- <div class="stage"><div id="b0" role="img" aria-label="2025, spelled with one square for each day"></div></div>
+ <div class="stage"><div id="b0" role="img" aria-label="2026, spelled with one square for each day"></div></div>
 </section>
 <section id="finds" data-ground="night">
  <div class="head over"><h2>It finds the sites you built.</h2><p class="soft">Most tools stop at your commit count. shipyear also shows what the commits were for.</p></div>
@@ -87,7 +87,7 @@ footer{padding:36px var(--g) 48px;display:flex;flex-wrap:wrap;gap:10px 30px;just
  <div class="tx over"><h2>Make a poster of your year.</h2><p class="soft">Choose the artwork, your projects, your numbers and your words. Try it here.</p>
  <div class="set"><span id="l1">Format</span><div class="pick" id="fmt" role="group" aria-labelledby="l1"><button aria-pressed="true">Post</button><button aria-pressed="false">Story</button><button aria-pressed="false">Wallpaper</button></div></div>
  <div class="set"><span id="l2">Look</span><div class="pick dots" id="look" role="group" aria-labelledby="l2"></div></div></div>
- <div class="pbx" id="b3"><div class="print" id="print"><div><span>Your name</span><span>2025</span></div></div></div>
+ <div class="pbx" id="b3"><div class="print" id="print"><div><span>Your name</span><span>2026</span></div></div></div>
  <div class="set over ex"><span>One more command makes the rest</span><ul class="exp"><li>A PDF carousel<span>LinkedIn</span></li><li>Slides and stories<span>Instagram</span></li><li>A vertical video<span>Reels, TikTok, Shorts</span></li><li>A card for each top project<span>Anywhere</span></li><li>Captions, ready to paste<span>X, LinkedIn, Instagram</span></li></ul></div>
 </section>
 <section id="run" data-ground="paper">
@@ -108,10 +108,10 @@ $('cmds').innerHTML=[['npx shipyear --demo','Try it with sample data. No GitHub 
 const Q=D.lv.length,LV=[...D.lv].map(Number),A=[.1,.28,.48,.72,1],PAPER=[242,240,234],NIGHT=[30,30,28],INK=[29,29,27],HOT={red:[224,80,47],green:[47,154,90],blue:[66,99,245],amber:[227,165,43],lime:[211,248,58]};
 const MD=[31,28,31,30,31,30,31,31,30,31,30,31],DAY=[];MD.forEach((n,m)=>{for(let k=0;k<n&&DAY.length<Q;k++)DAY.push([m,k])});
 const BAR=['################','#x.x.x.........#','################'],WIN=[['#..............#','#.xxxxxx..ooo..#','#.xxxx....ooo..#','#.........ooo..#','#.oo......ooo..#','#..............#','#.xx.xx.xx.xx..#'],['#..............#','#.ooo.xxx.xxx..#','#.ooo.xxx.xxx..#','#..............#','#.xxx.xxx.ooo..#','#.xxx.xxx.ooo..#','#..............#'],['#xx..........o.#','#..........o.o.#','#xx......o.o.o.#','#......o.o.o.o.#','#xx..o.o.o.o.o.#','#....o.o.o.o.o.#','#xx............#']].map(m=>[...BAR,...m,BAR[0]]);
-const DIG={2:'111001111100111',0:'111101101101111',5:'111100111001111'};
+const DIG={2:'111001111100111',0:'111101101101111',6:'111100111101111'};
 const pack=(n,w,h)=>{let c=1,s=0;for(let k=1;k<=n;k++){const z=Math.min(w/k,h/Math.ceil(n/k));if(z>s){s=z;c=k}}return[c,s]},full=(n,w,h)=>{let b=[1,0],t=0;for(let k=4;k<=n;k++){const z=Math.min(w/k,h/Math.ceil(n/k)),v=z*(.72+.28*((n%k||k)/k));if(v>t){t=v;b=[k,z]}}return b};
 const L={
- digits:b=>{const u=Math.min(b.w/14.2,b.h/5),out=[];[...'2025'].forEach((g,k)=>[...DIG[g]].forEach((v,j)=>{if(v==='1')for(let q=0;q<4;q++)out.push([(k*3.733+j%3+q%2/2)*u,(Math.floor(j/3)+(q>>1)/2)*u,u/2])}));const n=out.length;return LV.map((_,i)=>{const j=Math.floor(i*n/Q),f=i===0||Math.floor((i-1)*n/Q)!==j,o=out[j];return{x:b.x+o[0],y:b.y+o[1],s:o[2],a:f?Math.max(.34,A[LV[i]]):0,h:j===n-1?1:0}})},
+ digits:b=>{const u=Math.min(b.w/14.2,b.h/5),out=[];[...'2026'].forEach((g,k)=>[...DIG[g]].forEach((v,j)=>{if(v==='1')for(let q=0;q<4;q++)out.push([(k*3.733+j%3+q%2/2)*u,(Math.floor(j/3)+(q>>1)/2)*u,u/2])}));const n=out.length;return LV.map((_,i)=>{const j=Math.floor(i*n/Q),f=i===0||Math.floor((i-1)*n/Q)!==j,o=out[j];return{x:b.x+o[0],y:b.y+o[1],s:o[2],a:f?j===n-1?1:Math.max(.34,A[LV[i]]):0,h:j===n-1?1:0}})},
  windows:b=>{const tall=b.w<720,G=1.5,n=tall?2:3,u=tall?Math.min(b.w/16,b.h/(11*n+G*(n-1))):Math.min(b.w/(16*n+G*(n-1)),b.h/11),W=u*(tall?16:16*n+G*(n-1)),H=u*(tall?11*n+G*(n-1):11),x0=b.x+(b.w-W)/2,y0=b.y+(b.h-H)/2,o=[];WIN.slice(0,n).forEach((m,k)=>m.forEach((r,y)=>[...r].forEach((c,q)=>{if(c!=='.')o.push({x:x0+(tall?0:k*(16+G)*u)+q*u,y:y0+(tall?k*(11+G)*u:0)+y*u,s:u,a:c==='#'?.2:c==='x'?.62:1,h:c==='o'?1:0})})));const L0=o.length;return LV.map((_,i)=>o[i]??{...o[i%L0],a:0})},
  year:b=>{const tall=b.h>b.w*.9,C=tall?12:31,R=tall?31:12,cw=b.w/C,ch=b.h/R,s=Math.min(cw,ch),sx=Math.min(cw,s*(tall?2.2:1.3)),sy=Math.min(ch,s*1.3),x0=b.x+(b.w-sx*C)/2,y0=b.y+(b.h-sy*R)/2;return DAY.map(([m,k],i)=>({x:x0+(tall?m:k)*sx,y:y0+(tall?k:m)*sy,s,a:A[LV[i]],h:LV[i]?1:0}))},
  cols:(v,hot)=>b=>{const t=v.reduce((p,q)=>p+q),q=v.map(n=>n?Math.max(1,Math.floor(n/t*Q)):0),G=q.length,mx=Math.max(...q);let w=1,s=0;for(let k=1;k<9;k++){const z=Math.min(b.w/(G*k+(G-1)*.7),b.h/Math.ceil(mx/k),32);if(z>s){s=z;w=k}}const x0=b.x+(b.w-s*(G*w+(G-1)*.7))/2,y0=b.y+b.h/2+Math.ceil(mx/w)*s/2,o=[];q.forEach((c,g)=>{for(let i=0;i<c;i++)o.push({x:x0+(g*(w+.7)+i%w)*s,y:y0-(Math.floor(i/w)+1)*s,s,a:g===hot?1:.26,h:g===hot?1:0})});while(o.length<Q)o.push({...o[o.length-1],a:0});return o},
