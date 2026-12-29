@@ -19,8 +19,10 @@ You need [Node.js](https://nodejs.org) 20 or later, the [GitHub CLI](https://cli
 
 ```sh
 gh auth login
-npx shipyear
+npx shipyear --include-private
 ```
+
+For public repos only, run `npx shipyear`. Either way, everything stays on your machine.
 
 The page opens when it is done. A year with about 60 projects takes one to two minutes.
 
