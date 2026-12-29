@@ -143,16 +143,20 @@ export async function exportShare({ chrome, page, out, captions, cards, log }) {
     const frames = join(tmp, 'frames');
     mkdirSync(frames);
     const tabs = await Promise.all(Array.from({ length: 4 }, () => browser.open(`${url}#export=film`, 540, 960, 2)));
-    const times = await tabs[0].js('shipyear.times'), queue = [];
+    const times = await tabs[0].js('shipyear.times'), settle = await tabs[0].js('shipyear.settle'), queue = [];
     let n = 0, done = 0;
     times.forEach((ms, slide) => { queue.push({ slide, start: n, count: Math.round(ms / 1000 * FPS) }); n += queue.at(-1).count; });
     log(`Filming ${Math.round(n / FPS)} seconds of video...`);
     await Promise.all(tabs.map(async tab => {
       for (let q; (q = queue.shift());) {
         await tab.js(`shipyear.show(${q.slide})`);
+        let frame;
         for (let f = 0; f < q.count; f++) {
-          await tab.js(`shipyear.seek(${f / FPS * 1000})`);
-          writeFileSync(join(frames, `${String(q.start + f).padStart(5, '0')}.jpg`), await tab.shot('jpeg'));
+          if (!frame || f / FPS * 1000 <= settle) { // nothing moves after this, so the last frame repeats
+            await tab.js(`shipyear.seek(${f / FPS * 1000})`);
+            frame = await tab.shot('jpeg');
+          }
+          writeFileSync(join(frames, `${String(q.start + f).padStart(5, '0')}.jpg`), frame);
           if (process.stdout.isTTY) process.stdout.write(`\r  ${Math.round(++done / n * 100)}% `);
         }
       }

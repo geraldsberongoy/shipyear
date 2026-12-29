@@ -4,8 +4,9 @@ Everything you shipped on GitHub this year, on one page.
 
 Most "GitHub Wrapped" tools show your stats. shipyear also shows your **projects**: it finds the live site for each repo you worked on, takes a screenshot, and builds:
 
-- **A story that plays itself.** Your year built out of your own screenshots, a month-by-month race between your top five projects, your streak, your busiest hour and your builder type.
-- **Things to post.** A poster, a card for any project, a LinkedIn PDF, an Instagram carousel, stories and a video.
+- **A story that plays itself.** One square for each day of your year. The same squares rearrange from slide to slide into your calendar, your biggest month, your longest streak and your busiest hour.
+- **A print of your year.** Save it as a post, a story or a phone wallpaper.
+- **Things to post.** A card for any project, a LinkedIn PDF, an Instagram carousel, stories and a video.
 - **A searchable gallery** of everything you worked on, with links to the live sites.
 
 ![Six slides from the demo page](docs/preview.png)
