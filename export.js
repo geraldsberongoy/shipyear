@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const FPS = 30;
+const num = i => String(i + 1).padStart(2, '0');
 
 // Talks to Chrome over its debugging pipe, so no WebSocket or browser library is needed.
 function launch(chrome, profile) {
@@ -61,6 +62,29 @@ function launch(chrome, profile) {
 
 const save = (file, dataUrl) => writeFileSync(file, Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64'));
 
+// One story image per slide, stored as scripts so the page can save them even when opened from disk.
+export async function prepareStories({ chrome, page, out }) {
+  const dir = join(out, 'slides'), tmp = mkdtempSync(join(tmpdir(), 'shipyear-'));
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir);
+  const browser = launch(chrome, join(tmp, 'profile'));
+  try {
+    const url = `${pathToFileURL(page).href}#export=story`, tabs = await Promise.all([0, 1, 2].map(() => browser.open(url, 540, 960, 2)));
+    const names = (await tabs[0].js('shipyear.names')).map((n, i) => `${num(i)}-${n}`), queue = [...names.entries()];
+    await Promise.all(tabs.map(async tab => {
+      for (let q; (q = queue.shift());) {
+        await tab.js(`shipyear.show(${q[0]})`);
+        writeFileSync(join(dir, `${q[1]}.js`), `(window.shipyearSlides??={})[${q[0]}]="data:image/png;base64,${(await tab.shot()).toString('base64')}"`);
+      }
+    }));
+    return names;
+  } finally {
+    browser.close();
+    await new Promise(r => setTimeout(r, 300));
+    rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+}
+
 // Cards for one project, in every format.
 export async function exportProject({ chrome, page, out, index, name, stats, caption }) {
   const dir = join(out, 'share', 'projects', name), tmp = mkdtempSync(join(tmpdir(), 'shipyear-'));
@@ -84,7 +108,6 @@ export async function exportShare({ chrome, page, out, captions, cards, log }) {
   for (const d of ['carousel', 'stories', 'wide']) rmSync(join(share, d), { recursive: true, force: true });
   for (const f of readdirSync(join(share, 'projects'))) if (/^\d\d-.*\.png$/.test(f)) rmSync(join(share, 'projects', f)); // keeps cards made with --project
   const browser = launch(chrome, join(tmp, 'profile'));
-  const num = i => String(i + 1).padStart(2, '0');
   try {
     const stills = async (kind, dir, w, h, scale) => {
       mkdirSync(join(share, dir));

@@ -59,6 +59,8 @@ Then rebuild with `npx shipyear --build`. A later scan adds new repos and never 
 | `link-preview.png` | The preview image if you host the page (1200×630) |
 | `captions.txt` | Text for X, LinkedIn and Instagram |
 
+**One slide at a time:** select **Save as story** on any slide to get it as a 1080×1920 image. On a phone, it opens the share sheet.
+
 **One project at a time:** select **Make a card** under any project on the page. Pick a headline, up to four stats, a format and a look, then save it. Or from the terminal:
 
 ```sh
@@ -91,7 +93,7 @@ It recognises Vercel, Netlify, Cloudflare Workers and Pages, GitHub Pages, Fireb
 
 - It runs on your computer with your own `gh` login. There is no server and no tracking.
 - Private repos are left out unless you pass `--include-private`. The contribution total comes from your GitHub calendar, so it can still count private work.
-- To share the page, upload `index.html` and `img/`. Leave out `.data.json` and `projects.json`: they also list hidden projects. If you hid a project after a build, delete its screenshot from `img/` too.
+- To share the page, upload `index.html`, `img/` and `slides/`. Leave out `.data.json` and `projects.json`: they also list hidden projects. If you hid a project after a build, delete its screenshot from `img/` too.
 - The page loads its fonts from Google Fonts.
 
 ## Limits

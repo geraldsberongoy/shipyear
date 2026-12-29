@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs, promisify } from 'node:util';
-import { exportProject, exportShare } from './export.js';
+import { exportProject, exportShare, prepareStories } from './export.js';
 import { captions, cleanUrl, mergeProjects, pageData, readmeUrls, render } from './lib.js';
 
 const HELP = `shipyear: everything you shipped on GitHub this year, on one page
@@ -150,9 +150,16 @@ async function main() {
   const template = readFileSync(here('template.html'), 'utf8');
   const finish = async data => {
     writeFileSync(page, render(template, data));
-    console.log(`\nDone: ${data.projects.length} projects, ${data.projects.filter(p => p.url).length} live.\n  ${page}`);
     const slug = p => p.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
-    const chrome = (opt.export || opt.project) && findChrome();
+    const chrome = findChrome();
+    if (chrome) {
+      console.log('Preparing a story image of each slide...');
+      try {
+        data.slides = await prepareStories({ chrome, page, out });
+        writeFileSync(page, render(template, data));
+      } catch (e) { console.warn(`  Skipped: ${e.message}`); }
+    }
+    console.log(`\nDone: ${data.projects.length} projects, ${data.projects.filter(p => p.url).length} live.\n  ${page}`);
     if ((opt.export || opt.project) && !chrome) fail('--export and --project need Chrome, Edge or Brave. Set CHROME_PATH to point to one.');
     if (opt.project) {
       const q = opt.project.toLowerCase(), names = p => [p.title, ...p.repos, ...p.repos.map(r => r.split('/')[1])].map(v => v.toLowerCase());
