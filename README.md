@@ -5,7 +5,7 @@ Everything you shipped on GitHub this year, on one page.
 Most "GitHub Wrapped" tools show your stats. shipyear also shows your **projects**: it finds the live site for each repo you worked on, takes a screenshot, and builds:
 
 - **A story that plays itself.** Your year built out of your own screenshots, a month-by-month race between your top five projects, your streak, your busiest hour and your builder type.
-- **A poster to share.** Pick a colour and save it as a PNG.
+- **Things to post.** A poster, a card for any project, a LinkedIn PDF, an Instagram carousel, stories and a video.
 - **A searchable gallery** of everything you worked on, with links to the live sites.
 
 ![Six slides from the demo page](docs/preview.png)
@@ -44,6 +44,27 @@ shipyear guesses titles and links, and some repo homepages are out of date. **Ch
 
 Then rebuild with `npx shipyear --build`. A later scan adds new repos and never changes your edits.
 
+## Share it
+
+`npx shipyear --build --export` makes everything you need to post, in `shipyear-<year>/share/`:
+
+| File | Where it goes |
+| --- | --- |
+| `carousel.pdf` | LinkedIn, uploaded as a document |
+| `carousel/` | Instagram carousel (1080×1350) |
+| `reel.mp4` | Reels, TikTok and Shorts (1080×1920, no sound). Needs [ffmpeg](https://ffmpeg.org) |
+| `stories/` | Instagram and Facebook stories (1080×1920) |
+| `wide/` | X and slide decks (1600×900) |
+| `projects/` | A card for each of your top 10 projects |
+| `link-preview.png` | The preview image if you host the page (1200×630) |
+| `captions.txt` | Text for X, LinkedIn and Instagram |
+
+**One project at a time:** select **Make a card** under any project on the page. Pick a headline, up to four stats, a format and a look, then save it. Or from the terminal:
+
+```sh
+npx shipyear --build --project tidepool --stats commits,days,language
+```
+
 ## Options
 
 | Option | What it does |
@@ -51,6 +72,9 @@ Then rebuild with `npx shipyear --build`. A later scan adds new repos and never 
 | `--year <yyyy>` | Year to cover. Default: this year, or last year in January |
 | `--include-private` | Include private repos |
 | `--build` | Rebuild from `projects.json` without scanning |
+| `--export` | Also make images, a PDF, a video and captions |
+| `--project <name>` | Make cards for one project |
+| `--stats <list>` | Stats for that card: `commits`, `prs`, `days`, `share`, `months`, `language` |
 | `--refresh` | Retake every screenshot |
 | `--out <folder>` | Output folder. Default: `shipyear-<year>` |
 | `--no-open` | Do not open the page when done |

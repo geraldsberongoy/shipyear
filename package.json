@@ -9,6 +9,7 @@
   "files": [
     "cli.js",
     "lib.js",
+    "export.js",
     "template.html",
     "demo.json"
   ],

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { builderType, cleanUrl, hostKind, mergeProjects, pageData, readmeUrls, render, streak } from './lib.js';
+import { builderType, captions, cleanUrl, projectFacts, hostKind, mergeProjects, pageData, readmeUrls, render, streak } from './lib.js';
 
 test('cleanUrl accepts public sites and rejects everything else', () => {
   assert.equal(cleanUrl('example.com'), 'https://example.com/');
@@ -55,4 +55,18 @@ test('builderType picks the strongest trait and survives an empty year', () => {
   assert.equal(builderType(quiet).name, 'The Builder');
   assert.equal(builderType({ ...quiet, streak: { length: 143 } }).name, 'The Marathoner');
   assert.equal(builderType({ ...quiet, commits: 10, hours: [5, 0, 0, 0, ...Array(20).fill(0)] }).name, 'The Night Owl');
+});
+
+test('captions fit X and never name a private project on a public page', () => {
+  const c = captions(pageData([projects[0], { title: 'Secret thing', repos: ['me/secret'] }], data, false));
+  assert.ok(c.x.length <= 280);
+  assert.ok(!Object.values(c).join().includes('Secret thing'));
+});
+
+test('projectFacts leads with the strongest stat and drops empty ones', () => {
+  const p = { commits: 40, prs: 0, activeDays: 3, span: 3, monthly: [40, ...Array(11).fill(0)], language: '', url: null };
+  const f = projectFacts(p, 9, { year: 2026, commits: 100 });
+  assert.equal(f.hooks[0], '40 commits in 3 days');
+  assert.deepEqual(f.stats.map(s => s.id), ['commits', 'days', 'share', 'months']);
+  assert.equal(projectFacts({ ...p, commits: 0, span: 0, activeDays: 0, monthly: Array(12).fill(0) }, 9, { year: 2026, commits: 0 }).hooks[0], 'What I worked on in 2026');
 });

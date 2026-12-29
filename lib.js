@@ -103,7 +103,8 @@ export function pageData(projects, data, includePrivate = true) {
     const url = cleanUrl(p.url);
     return [{
       title: p.title, description: p.description, url, kind: hostKind(url), image: p.image || '',
-      repos: repos.map(r => r.name), commits: dates.length, monthly, prs: repos.reduce((s, r) => s + r.prs, 0),
+      repos: repos.map(r => r.name), commits: dates.length, monthly, activeDays: new Set(dates.map(d => new Date(d).toDateString())).size,
+      span: dates.length ? Math.floor((new Date(dates.at(-1)) - new Date(dates[0])) / 864e5) + 1 : 0, prs: repos.reduce((s, r) => s + r.prs, 0),
       language: repos[0].language ?? '', private: repos.every(r => r.private), month: first.getMonth(), first: first.getTime(),
     }];
   });
@@ -118,7 +119,44 @@ export function pageData(projects, data, includePrivate = true) {
     owners: new Set(used.map(r => r.name.split('/')[0])).size, repos: used.length,
   };
   page.type = builderType(page);
+  page.caption = captions(page).x;
+  [...list].sort((a, b) => b.commits - a.commits).forEach((p, i) => { Object.assign(p, projectFacts(p, i + 1, page)); p.caption = projectCaption(p); });
   return page;
+}
+
+// What is worth saying about one project, strongest headline first. Counts are the user's own work that year.
+export function projectFacts(p, rank, page) {
+  const n = v => v.toLocaleString('en-US'), s = (v, w) => `${n(v)} ${w}${v === 1 ? '' : 's'}`, months = p.monthly.filter(Boolean).length;
+  const hooks = [
+    p.commits && rank <= 3 && `My #${rank} project of ${page.year}`,
+    p.commits >= 10 && p.span <= 7 && `${s(p.commits, 'commit')} in ${s(p.span, 'day')}`,
+    p.prs >= 30 && `${s(p.prs, 'pull request')} in ${page.year}`,
+    months >= 4 && `Built across ${months} months`,
+    p.url && 'Live on the internet',
+    `What I worked on in ${page.year}`,
+  ].filter(Boolean);
+  const stats = [
+    ['commits', p.commits === 1 ? 'commit' : 'commits', p.commits && n(p.commits)], ['prs', p.prs === 1 ? 'pull request' : 'pull requests', p.prs && n(p.prs)],
+    ['days', p.activeDays === 1 ? 'active day' : 'active days', p.activeDays && n(p.activeDays)], ['share', 'of my commits', p.commits / (page.commits || 1) >= 0.05 && `${Math.round(p.commits / page.commits * 100)}%`],
+    ['months', months === 1 ? 'month' : 'months', months && n(months)], ['language', 'main language', p.language],
+  ].filter(x => x[2]).map(([id, label, value]) => ({ id, label, value }));
+  return { hooks, stats };
+}
+
+export const projectCaption = p => [p.hooks[0], [p.title, p.description].filter(Boolean).join(': '), p.stats.slice(0, 3).map(s => `${s.value} ${s.label}`).join(', '), p.url, 'Made with npx shipyear'].filter(Boolean).join('\n\n');
+
+// Ready-to-paste text. The X version stays under 280 characters.
+export function captions(page) {
+  const n = v => v.toLocaleString('en-US'), s = (v, w) => `${n(v)} ${w}${v === 1 ? '' : 's'}`;
+  const live = page.projects.filter(p => p.url).length, tag = 'https://github.com/geraldsberongoy/shipyear';
+  const top = [...page.projects].sort((a, b) => b.commits - a.commits).slice(0, 5).filter(p => p.commits);
+  const facts = [`${s(page.total, 'contribution')}`, live && `${s(live, 'project')} live on the internet`, page.streak.length > 1 && `${n(page.streak.length)}-day streak`].filter(Boolean);
+  return {
+    x: `I worked on ${s(page.projects.length, 'project')} in ${page.year}.\n\n${facts.join('\n')}\n\nBuilder type: ${page.type.name}\n\nMake yours: npx shipyear`,
+    linkedin: `I worked on ${s(page.projects.length, 'project')} in ${page.year}.\n\n${facts.map(f => '- ' + f).join('\n')}\n\nThe ones that took the most commits:\n${
+      top.map((p, i) => `${i + 1}. ${p.title}`).join('\n')}\n\nWhat did you ship this year?\n\nMade with shipyear, free and open source: ${tag}`,
+    instagram: `${s(page.projects.length, 'project')}. ${s(page.total, 'contribution')}. One year.\n\nSwipe to see what I shipped in ${page.year}.\n\nMade with shipyear (free on GitHub)\n\n#github #webdev #buildinpublic #coding #developer`,
+  };
 }
 
 export const render = (template, page) => template
