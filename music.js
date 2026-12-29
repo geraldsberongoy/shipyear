@@ -31,11 +31,11 @@ export const KIT = {
   note: ['A single soft marimba note, D4, one hit only, felt mallet, close and dry, clean studio recording, short natural decay, no music', 1.2],
   bell: ['A single warm glass bell note, D5, one strike only, celesta and vibraphone blend, long gentle ringing tail, clean studio recording, no music', 3],
   hit: ['Deep warm cinematic impact in D, soft sub bass boom with a gentle glassy shimmer tail, clean, premium, no melody, no voice', 3],
-  beat: ['A single low soft heartbeat thump, one beat only, deep, round and close, no music', 0.8],
-  tick: ['A single tiny wooden tick, one very short light click of a small wooden block, dry, close', 0.5],
+  piano: ['One single upright piano note, D4, warm felt piano, played firmly, recorded close and loud at full level, clean natural decay, no background noise', 2],
+  brush: ['Many small ceramic tiles sliding and settling into place on a wooden table, smooth, close microphone, clear and loud at full level, no reverb, no background noise', 1.5],
+  paper: ['Single crisp minimalist click on heavy cotton paper, ultra-short dry tactile tick, soft', 0.5],
+  sub: ['Warm low-pass analog sub-bass breath in D, one gentle rounded swell and decay, understated cinema sound, no melody', 2.5],
   pad: ['Calm warm ambient drone in D, soft analog synth pad, slow and steady, airy and premium, no melody, no drums, no voice', 20, true],
-  rise: ['A smooth rising shimmer building tension for three seconds, airy glass and strings, clean and premium, no drums, no voice', 3.5],
-  whoosh: ['A soft airy whoosh passing from left to right, smooth, elegant and short, no impact', 1.4],
   swell: ['A warm final orchestral swell in D major that resolves softly, strings and glass, hopeful, clean, no drums, no voice', 6],
 };
 
