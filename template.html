@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Shipped in {{year}}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Darker+Grotesque:wght@700;900&family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{--k:#111;--w:#fff;--pink:#ff5fa8;--lime:#d3f83a;--blue:#2b3bff;--red:#ff4b1f;--sky:#9fe0ff}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--k);color:var(--w);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;color-scheme:dark}
+h1,h2,h3,p,ol{margin:0}h1,h2,h3,.n{font-family:"Darker Grotesque",Figtree,Impact,sans-serif;font-weight:900;letter-spacing:-.02em;text-wrap:balance}
+a{color:inherit}button,input{font:inherit}
+:focus-visible{outline:3px solid var(--w);outline-offset:3px;box-shadow:0 0 0 3px var(--k)}
+.deck{position:relative}
+#rail{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;min-height:min(100svh,900px)}
+#rail::-webkit-scrollbar{display:none}
+.s{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;overflow:hidden;padding:64px max(6vw,20px) 100px;display:flex;flex-direction:column;justify-content:center;isolation:isolate;background:var(--b);color:var(--c)}
+.s>*{width:100%;max-width:1120px;margin-inline:auto}
+.s h2{font-size:clamp(32px,5.2vw,52px);line-height:.98;max-width:20ch;margin-inline:0 auto}
+.in{display:grid;gap:clamp(18px,3vw,36px)}
+.n{font-size:clamp(104px,22vw,260px);line-height:.72;padding-bottom:.08em}
+.s p{font-size:clamp(17px,2vw,20px);max-width:46ch}
+.shape{position:absolute;z-index:-1;max-width:none!important;margin:0!important;pointer-events:none}
+.bars{position:absolute;z-index:3;top:18px;left:max(6vw,20px);right:max(6vw,20px);display:flex;gap:5px;pointer-events:none}
+.bars i{flex:1;height:5px;border-radius:9px;background:var(--k);border:1px solid var(--w);opacity:.35}.bars i.on{background:var(--w);border-color:var(--k);opacity:1}
+.nav{position:absolute;z-index:3;bottom:26px;left:max(6vw,20px);right:max(6vw,20px);display:flex;gap:10px;align-items:center}
+.nav button,.nav a{height:48px;border:0;border-radius:99px;background:var(--k);color:var(--w);font-weight:700;padding:0 22px;cursor:pointer;display:grid;place-items:center;text-decoration:none;border:2px solid var(--w)}
+.nav a{margin-left:auto}.nav button:disabled{opacity:.4;cursor:default}
+/* cover */
+.cov{padding:0;display:grid;grid-template-rows:minmax(0,1fr) auto}.cov .wall{max-width:none;display:grid;gap:10px;align-content:center;transform:rotate(-5deg) scale(1.12);overflow:visible;height:0;min-height:100%}
+.wall div{display:flex;gap:10px;width:max-content}.wall img{width:clamp(180px,24vw,300px);aspect-ratio:8/5;object-fit:cover;object-position:top;border-radius:10px;display:block}
+.cov .t{background:var(--pink);color:var(--k);max-width:none;padding:26px max(6vw,20px) 96px;position:relative}
+.cov h1{font-size:clamp(68px,12vw,150px);line-height:.8;padding-bottom:.2em}
+/* charts */
+.mo{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(3px,1vw,12px);height:clamp(230px,38vh,340px);align-items:end}
+.mo div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-weight:700;font-size:13px}
+.mo b{display:block;background:var(--k);border-radius:8px 8px 0 0;margin-top:4px}.mo .hi b{background:var(--red)}
+.hr{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;height:clamp(180px,32vh,300px);align-items:end}
+.hr b{background:var(--w);border-radius:5px 5px 0 0;min-height:3px}.hr .hi{background:var(--lime)}
+.ax{display:flex;justify-content:space-between;font-weight:700;font-size:14px;margin-top:8px}
+.top{list-style:none;padding:0;display:grid;gap:12px}
+.top li{display:grid;grid-template-columns:clamp(84px,16vw,150px) minmax(0,1fr) auto;gap:clamp(12px,2vw,24px);align-items:center}
+.top img{width:100%;aspect-ratio:8/5;object-fit:cover;object-position:top;border-radius:8px;display:block}
+.top h3{font-size:clamp(19px,4.4vw,44px);line-height:.9}.top span{font-weight:700;font-size:clamp(14px,2vw,17px);text-align:right}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,4vw,56px);align-items:center}
+.wall .x{width:clamp(180px,24vw,300px);aspect-ratio:8/5;border-radius:10px;padding:14px;display:grid;align-content:end;background:var(--b);color:var(--c);font:900 30px/.85 "Darker Grotesque",sans-serif;overflow:hidden}
+.top .x{box-shadow:0 0 0 2px var(--k);aspect-ratio:8/5;border-radius:8px;background:var(--b)}
+.hero.solo{grid-template-columns:minmax(0,1fr)}.hero h2{overflow-wrap:anywhere}
+.hero img{width:100%;border-radius:16px;display:block;transform:rotate(3deg)}
+.hero h2{font-size:clamp(88px,15vw,190px);line-height:.7;padding-bottom:.12em}
+.row{display:grid;gap:10px}.row div{display:grid;grid-template-columns:minmax(0,1fr) auto;background:color-mix(in srgb,var(--c) 14%,transparent);border-radius:10px;overflow:hidden;position:relative;padding:11px 16px;font-weight:700;font-size:18px;isolation:isolate}
+.row div::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--p);background:var(--f);z-index:-1}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.two b{display:block;font:900 clamp(48px,9vw,96px)/.8 "Darker Grotesque",sans-serif;padding-bottom:.12em}
+.card{background:var(--k);color:var(--w);border-radius:20px;padding:clamp(20px,3vw,36px);display:grid;gap:22px;max-width:620px!important;margin-inline:0 auto!important}
+.card .two b{color:var(--lime)}
+/* gallery */
+main{background:var(--k);padding:clamp(40px,6vw,80px) max(5vw,16px)}main>*{max-width:1240px;margin-inline:auto}
+main h2{font-size:clamp(40px,6vw,52px);line-height:.95}
+.lead{margin:10px auto 22px}.lead p{max-width:62ch;color:#cfcfcf}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.tools input{flex:1 1 220px;height:46px;border-radius:99px;border:2px solid #777;background:#111;color:#fff;padding:0 18px}
+.tools button{height:46px;border-radius:99px;border:2px solid #777;background:none;color:#fff;font-weight:600;padding:0 16px;cursor:pointer}
+.tools button[aria-pressed=true]{background:var(--lime);border-color:var(--lime);color:var(--k)}
+.mh{font-size:clamp(36px,5vw,52px);line-height:1;margin:44px 0 16px;color:var(--lime)}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:26px 18px}
+.p{display:flex;flex-direction:column;gap:9px}
+.pic{display:block;aspect-ratio:8/5;border-radius:12px;overflow:hidden;text-decoration:none;position:relative}
+.pic img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.pic.x{display:grid;align-content:end;padding:16px;color:var(--c);background:var(--b);font:900 clamp(32px,4vw,40px)/.82 "Darker Grotesque",sans-serif;overflow-wrap:anywhere}
+.p h3{font-size:27px;line-height:.95}.p p{font-size:15px;color:#d6d6d6;line-height:1.4}
+.p .u{font-weight:700;color:var(--lime);overflow-wrap:anywhere;font-size:15px}
+.p small{font-size:13px;color:#b5b5b5;margin-top:auto}
+#none{padding:40px 0}
+footer{color:#b5b5b5;font-size:14px;margin-top:60px!important}footer p{max-width:75ch}
+@media(max-width:640px){.hero{grid-template-columns:minmax(0,1fr)}.mo div span{font-size:0}.mo .hi span{font-size:13px}.nav a{padding:0 16px}.mo em{font-size:12px}}
+.mo em{font-style:normal;padding-top:6px}
+@media(prefers-reduced-motion:no-preference){.wall div{animation:m 50s linear infinite alternate}.wall div:nth-child(even){animation-direction:alternate-reverse}@keyframes m{to{transform:translateX(-32%)}}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<section class="deck" aria-label="Your year in slides">
+<div class="bars" id="bars" aria-hidden="true"></div>
+<div id="rail" tabindex="0"></div>
+<div class="nav"><button id="prev" aria-label="Previous slide">Back</button><button id="next" aria-label="Next slide">Next</button><a href="#projects">All projects</a></div>
+</section>
+<main id="projects">
+<h2>Every project, by month</h2>
+<div class="lead"><p>Placed in the month of the first commit or pull request of {{year}}. Select a picture to open the live site.</p></div>
+<div class="tools"><input id="q" type="search" placeholder="Search projects" aria-label="Search projects"><span id="f" style="display:contents"></span></div>
+<div id="list" aria-live="polite"></div>
+<footer><p id="note"></p></footer>
+</main>
+<script>
+{
+const D=/*DATA*/null,P=D.projects,$=i=>document.getElementById(i);
+const M='January February March April May June July August September October November December'.split(' ');
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),N=n=>n.toLocaleString('en-US'),S=(n,w)=>`${N(n)} ${w}${n===1?'':'s'}`;
+const day=s=>{const[,m,d]=s.split('-');return M[m-1]+' '+ +d},hour=h=>(h%12||12)+(h<12?' am':' pm');
+const C=[['#ff5fa8','#111'],['#d3f83a','#111'],['#2b3bff','#fff'],['#ff4b1f','#111'],['#9fe0ff','#111']];
+P.forEach((p,i)=>p.st=`style="--b:${C[i%5][0]};--c:${C[i%5][1]}"`);
+const art=(p,text)=>p.image?`<img src="${e(p.image)}" alt="">`:`<div class="x" ${p.st}>${text?e(p.title):''}</div>`;
+const bars=(a,f)=>`<div class="row" style="--f:${f}">${a.map(([k,v])=>`<div style="--p:${v/a[0][1]*100}%"><span>${e(k)}</span><span>${N(v)}</span></div>`).join('')}</div>`;
+const slide=(b,c,html,cls='')=>`<section class="s ${cls}" style="--b:${b};--c:${c}">${html}</section>`,inn=h=>`<div class="in">${h}</div>`;
+const rank=[...P].sort((a,b)=>b.commits-a.commits),top=rank[0],live=P.filter(p=>p.url),name=D.name.split(' ')[0];
+const pics=P.filter(p=>p.image),W=(pics.length>7?pics:P);let wall=[...W];while(wall.length&&wall.length<28)wall=[...wall,...W];
+const hi=Math.max(...D.months),peak=Math.max(...D.hours),ph=D.hours.indexOf(peak),late=D.hours[0]+D.hours[1]+D.hours[2];
+const s=[slide('#111','#fff',`<div class="wall" aria-hidden="true">${[0,1,2,3].map(r=>`<div>${wall.filter((_,i)=>i%4===r).map(p=>art(p,1)).join('')}</div>`).join('')}</div><div class="t"><h1>Shipped in ${D.year}</h1><p><b>${e(name)}, you worked on ${S(P.length,'project')} this year.</b></p></div>`,'cov')];
+s.push(slide('var(--lime)','#111',`<svg class="shape" style="right:-12%;top:-20%;width:70%" viewBox="0 0 200 200"><g fill="none" stroke="#ff5fa8" stroke-width="13"><circle cx="100" cy="100" r="20"/><circle cx="100" cy="100" r="46"/><circle cx="100" cy="100" r="72"/></g></svg>`+inn(`<h2>You showed up on GitHub</h2><div class="n">${N(D.total)}</div><p><b>${D.total===1?'time':'times'}.</b> That counts commits, pull requests, issues and reviews. You were active on ${N(D.active)} of ${S(D.days,'day')}.</p>`)));
+if(hi){const m=D.months.indexOf(hi);s.push(slide('var(--sky)','#111',inn(`<h2>${M[m]} was your biggest month</h2><div class="mo">${D.months.map((v,i)=>`<div class="${i===m?'hi':''}"><span>${v?N(v):''}</span><b style="height:${v/hi*82}%"></b><em>${M[i].slice(0,innerWidth<640?1:3)}</em></div>`).join('')}</div><p>${S(hi,'contribution')} in one month.</p>`)))}
+if(top?.commits)s.push(slide('var(--blue)','#fff',`<div class="hero ${top.image?'':'solo'}"><div class="in"><p><b>Your top project</b></p><h2${top.title.length>9?' style="font-size:clamp(48px,7vw,92px);line-height:.85"':''}>${e(top.title)}</h2><p>${S(top.commits,'commit')}${top.prs?` and ${S(top.prs,'pull request')}`:''}. That is ${Math.round(top.commits/D.commits*100)}% of the commits on this page.</p></div>${top.image?`<img src="${e(top.image)}" alt="">`:''}</div>`));
+if(P.length>2){const five=rank.slice(0,5);s.push(slide('var(--red)','#111',inn(`<h2>Your top ${five.length===5?'five':five.length} projects</h2><ol class="top">${five.map(p=>`<li>${art(p)}<h3>${e(p.title)}</h3><span>${N(p.commits)}<br>commit${p.commits===1?'':'s'}</span></li>`).join('')}</ol>`)))}
+if(D.streak.length>1)s.push(slide('var(--pink)','#111',`<svg class="shape" style="left:-5%;bottom:-6%;width:110%" viewBox="0 0 400 120" preserveAspectRatio="none"><path d="M0 70C60 10 110 110 180 60S310 10 400 60V120H0Z" fill="#ff4b1f"/></svg>`+inn(`<h2>Your longest streak</h2><div class="n">${N(D.streak.length)}</div><p><b>days in a row,</b> from ${day(D.streak.start)} to ${day(D.streak.end)}. Your biggest day was ${day(D.busiest[0])}, with ${S(D.busiest[1],'contribution')}.</p>`)));
+if(peak)s.push(slide('#111','#fff',inn(`<h2>Your peak hour starts at ${hour(ph)}</h2><div><div class="hr">${D.hours.map((v,i)=>`<b class="${i===ph?'hi':''}" style="height:${v/peak*100}%" title="${hour(i)}: ${S(v,'commit')}"></b>`).join('')}</div><div class="ax"><span>12 am</span><span>6 am</span><span>12 pm</span><span>6 pm</span><span>11 pm</span></div></div><p>${Math.round(late/D.commits*100)}% of your commits landed between midnight and 3 am.</p>`)));
+if(D.languages.length)s.push(slide('var(--lime)','#111',inn(`<h2>You mostly wrote ${e(D.languages[0][0])}</h2>${bars(D.languages.slice(0,6),'#ff5fa8')}<p>Main language of the ${S(D.repos,'repo')} behind your projects.</p>`)));
+if(live.length)s.push(slide('var(--blue)','#fff',inn(`<h2>${live.length} of them ${live.length===1?'has':'have'} a live address</h2>${bars(D.hosts.slice(0,6),'#ff4b1f')}`)));
+s.push(slide('var(--pink)','#111',inn(`<h2>That was your ${D.year}</h2><div class="card"><div class="two">${[[P.length,'projects'],[D.total,'contributions'],[D.streak.length,'day streak'],[D.prs,'pull requests']].map(([n,l])=>`<div><b>${N(n)}</b>${l}</div>`).join('')}</div>${top?`<p>Top project: ${e(top.title)}.${D.languages[0]?` Top language: ${e(D.languages[0][0])}.`:''}</p>`:''}</div>`)));
+const R=$('rail');R.innerHTML=s.join('');
+const F=[['All',()=>1],['Live',p=>p.url],['Custom domain',p=>p.kind==='Custom domain'],['Free domain',p=>p.url&&p.kind!=='Custom domain'],['No live site',p=>!p.url]].filter(x=>P.some(x[1]));let f=0;
+$('f').innerHTML=F.map((x,i)=>`<button id="f${i}" data-i="${i}" aria-pressed="${!i}">${x[0]} ${P.filter(x[1]).length}</button>`).join('');
+const card=p=>{const pic=p.image?`<img loading="lazy" src="${e(p.image)}" alt="${e(p.title)}">`:e(p.title),at=`class="pic${p.image?'':' x'}" ${p.st}`;
+ return `<article class="p">${p.url?`<a ${at} href="${e(p.url)}" target="_blank" rel="noopener">${pic}</a>`:`<div ${at}>${pic}</div>`}<h3>${e(p.title)}</h3>${p.description?`<p>${e(p.description)}</p>`:''}${p.url?`<a class="u" href="${e(p.url)}" target="_blank" rel="noopener">${e(p.url.replace(/^https?:\/\/(www\.)?|\/$/g,''))}</a>`:''}<small>${[p.commits?S(p.commits,'commit'):'',p.prs?S(p.prs,'PR'):'',p.language,p.private?'private repo':''].filter(Boolean).map(e).join(' · ')}<br>${p.repos.map(r=>`<a href="https://github.com/${e(r)}" target="_blank" rel="noopener">${e(r)}</a>`).join('<br>')}</small></article>`};
+const draw=()=>{const q=$('q').value.trim().toLowerCase(),L=P.filter(p=>F[f]?.[1](p)&&(!q||[p.title,p.description,p.language,p.url,p.repos.join(' ')].join(' ').toLowerCase().includes(q)));
+ $('list').innerHTML=M.map((m,i)=>{const a=L.filter(p=>p.month===i).sort((a,b)=>a.first-b.first);return a.length?`<h3 class="mh">${m}</h3><div class="g">${a.map(card).join('')}</div>`:''}).join('')||'<p id="none">No project matches. Clear the search or pick All.</p>'};
+$('f').onclick=v=>{const b=v.target.closest('button');if(!b)return;f=+b.dataset.i;F.forEach((_,i)=>$('f'+i).setAttribute('aria-pressed',i===f));draw()};
+$('q').oninput=draw;draw();
+$('note').textContent=`Collected ${day(D.collected)}, ${D.collected.slice(0,4)}. Commits are counted on default branches only. The contribution total comes from the GitHub calendar and can include private work that is not listed here.`;
+const n=s.length;$('bars').innerHTML='<i></i>'.repeat(n);
+const at=()=>Math.round(R.scrollLeft/R.clientWidth),upd=()=>{const i=at();[...$('bars').children].forEach((b,j)=>b.classList.toggle('on',j<=i));$('prev').disabled=!i;$('next').disabled=i===n-1};
+const go=d=>R.scrollTo({left:Math.max(0,Math.min(n-1,at()+d))*R.clientWidth,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);R.addEventListener('scroll',upd,{passive:true});
+addEventListener('keydown',v=>{if(v.target.tagName==='INPUT'||scrollY>innerHeight*.6)return;const d={ArrowRight:1,ArrowLeft:-1}[v.key];if(d){v.preventDefault();go(d)}});upd();
+}
+</script></body></html>

@@ -1,0 +1,12 @@
+{
+  "name": "shipyear",
+  "version": "0.1.0",
+  "description": "Everything you shipped on GitHub this year, with screenshots and live links. A Wrapped-style page built on your own machine.",
+  "type": "module",
+  "bin": { "shipyear": "cli.js" },
+  "files": ["cli.js", "lib.js", "template.html", "demo.json"],
+  "scripts": { "test": "node --test", "demo": "node cli.js --demo" },
+  "engines": { "node": ">=20" },
+  "keywords": ["github", "wrapped", "year-in-review", "portfolio", "screenshots", "cli"],
+  "license": "MIT"
+}

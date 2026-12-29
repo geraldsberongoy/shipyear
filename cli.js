@@ -1,0 +1,196 @@
+#!/usr/bin/env node
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { parseArgs, promisify } from 'node:util';
+import { cleanUrl, mergeProjects, pageData, readmeUrls, render } from './lib.js';
+
+const HELP = `shipyear: everything you shipped on GitHub this year, on one page
+
+  npx shipyear                  scan GitHub, take screenshots, build the page
+  npx shipyear --build          rebuild from your edited projects.json, without scanning
+  npx shipyear --demo           build a sample page, no GitHub login needed
+
+  --year <yyyy>        year to cover (default: this year, or last year in January)
+  --include-private    include private repos (off by default)
+  --refresh            retake every screenshot
+  --out <folder>       output folder (default: shipyear-<year>)
+  --no-open            do not open the page when done
+  -h, --help           show this help`;
+
+const run = promisify(execFile);
+const here = f => new URL(f, import.meta.url);
+const readJson = f => JSON.parse(readFileSync(f, 'utf8'));
+const saveJson = (f, v) => writeFileSync(f, JSON.stringify(v, null, 2) + '\n');
+const fail = m => { console.error('shipyear: ' + m); process.exit(1); };
+
+async function gh(...args) {
+  const { stdout } = await run('gh', ['api', ...args], { maxBuffer: 1 << 28 });
+  return stdout;
+}
+const graphql = async (query, vars = {}) =>
+  JSON.parse(await gh('graphql', '-f', 'query=' + query, ...Object.entries(vars).flatMap(([k, v]) => ['-f', `${k}=${v}`]))).data;
+
+async function pool(items, size, fn) {
+  const queue = [...items.entries()], out = [];
+  let done = 0;
+  await Promise.all(Array.from({ length: size }, async () => {
+    for (let next; (next = queue.shift());) {
+      out[next[0]] = await fn(next[1]);
+      if (process.stdout.isTTY) process.stdout.write(`\r  ${++done}/${items.length} `);
+    }
+  }));
+  if (process.stdout.isTTY) process.stdout.write('\r\x1b[K');
+  return out;
+}
+
+async function isLive(url) {
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(30000), headers: { 'user-agent': 'Mozilla/5.0 shipyear' } });
+    await r.body?.cancel();
+    return r.ok && !/^(vercel\.com|accounts\.google\.com|.*\.auth0\.com)$/.test(new URL(r.url).hostname);
+  } catch { return false; }
+}
+
+async function scan(year, includePrivate) {
+  const from = `${year}-01-01T00:00:00Z`, to = `${year}-12-31T23:59:59Z`, today = new Date().toLocaleDateString('en-CA');
+  const REPO = 'nameWithOwner isPrivate isFork homepageUrl description primaryLanguage{name}';
+  const { viewer } = await graphql(`query($from:DateTime!,$to:DateTime!){viewer{login name contributionsCollection(from:$from,to:$to){
+    contributionCalendar{totalContributions weeks{contributionDays{date contributionCount}}}
+    commitContributionsByRepository(maxRepositories:100){repository{${REPO}}}
+    pullRequestContributionsByRepository(maxRepositories:100){repository{${REPO}}}}}}`, { from, to });
+  const c = viewer.contributionsCollection, found = new Map();
+  const add = r => { if (!r.fork && (includePrivate || !r.private)) found.set(r.name, r); };
+  for (const { repository: r } of [...c.commitContributionsByRepository, ...c.pullRequestContributionsByRepository])
+    add({ name: r.nameWithOwner, private: r.isPrivate, fork: r.isFork, homepage: r.homepageUrl, description: r.description, language: r.primaryLanguage?.name });
+  // The contributions API can leave out private and org repos, so list everything you can reach too.
+  const lines = await gh('--paginate', 'user/repos?per_page=100&affiliation=owner,collaborator,organization_member', '--jq',
+    `.[]|select(.pushed_at>="${year}")|{name:.full_name,private,fork,homepage,description,language}`);
+  for (const l of lines.split('\n').filter(Boolean)) add(JSON.parse(l));
+
+  const repos = [...found.values()], failed = [];
+  console.log(`Counting your commits in ${repos.length} repos...`);
+  await pool(repos, 6, async r => {
+    try {
+      const out = await gh('--paginate', `repos/${r.name}/commits?author=${viewer.login}&since=${from}&until=${to}&per_page=100`, '--jq', '.[].commit.author.date');
+      r.commits = out.split('\n').filter(Boolean);
+    } catch (e) {
+      r.commits = [];
+      if (!/HTTP 409/.test(e.stderr)) failed.push(r.name); // 409 is an empty repo
+    }
+  });
+  for (let i = 0; i < repos.length; i += 25) {
+    const batch = repos.slice(i, i + 25);
+    const res = await graphql('{' + batch.map((r, j) => `r${j}:search(type:ISSUE,first:1,query:${JSON.stringify(
+      `repo:${r.name} author:${viewer.login} type:pr created:${year}-01-01..${year}-12-31 sort:created-asc`)}){issueCount nodes{...on PullRequest{createdAt}}}`).join(' ') + '}');
+    batch.forEach((r, j) => { r.prs = res['r' + j].issueCount; r.firstPr = res['r' + j].nodes[0]?.createdAt; });
+  }
+  if (failed.length) console.warn(`  Could not read commits in: ${failed.join(', ')}`);
+
+  const mine = repos.filter(r => r.commits.length || r.prs).sort((a, b) => b.commits.length - a.commits.length);
+  console.log(`Looking for live sites across ${mine.length} projects...`);
+  await pool(mine, 16, async r => {
+    const home = cleanUrl(r.homepage);
+    if (home && await isLive(home)) r.url = home;
+    else {
+      const text = await gh(`repos/${r.name}/readme`, '-H', 'Accept: application/vnd.github.raw').catch(() => '');
+      for (const u of readmeUrls(text, r.name).slice(0, 3)) if (await isLive(u)) { r.url = u; break; }
+    }
+    delete r.homepage;
+  });
+  const cal = c.contributionCalendar;
+  return {
+    login: viewer.login, name: viewer.name, year, collected: today, total: cal.totalContributions,
+    days: cal.weeks.flatMap(w => w.contributionDays).map(d => [d.date, d.contributionCount]).filter(d => d[0] <= today), repos: mine,
+  };
+}
+
+function findChrome() {
+  const { env } = process;
+  return [env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
+    '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/snap/bin/chromium',
+    ...[env.PROGRAMFILES, env['PROGRAMFILES(X86)'], env.LOCALAPPDATA].filter(Boolean).flatMap(d => [join(d, 'Google/Chrome/Application/chrome.exe'), join(d, 'Microsoft/Edge/Application/msedge.exe')]),
+  ].find(p => p && existsSync(p));
+}
+
+async function shoot(chrome, url, file) {
+  const profile = mkdtempSync(join(tmpdir(), 'shipyear-')), tmp = join(profile, 'shot.png');
+  try {
+    await run(chrome, ['--headless=new', '--hide-scrollbars', '--mute-audio', '--no-first-run', '--disable-extensions', `--user-data-dir=${profile}`,
+      '--window-size=1280,800', '--force-device-scale-factor=0.625', '--virtual-time-budget=9000', `--screenshot=${tmp}`, url], { timeout: 45000, killSignal: 'SIGKILL' });
+  } catch { /* a missing file below covers every failure */ }
+  const ok = existsSync(tmp);
+  if (ok) writeFileSync(file, readFileSync(tmp));
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  return ok;
+}
+
+async function main() {
+  let opt;
+  try {
+    opt = parseArgs({ options: {
+      year: { type: 'string' }, out: { type: 'string' }, build: { type: 'boolean' }, demo: { type: 'boolean' }, refresh: { type: 'boolean' },
+      'include-private': { type: 'boolean' }, 'no-open': { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } }).values;
+  } catch (e) { fail(e.message + '\n\n' + HELP); }
+  if (opt.help) return console.log(HELP);
+
+  const now = new Date(), year = Number(opt.year ?? now.getFullYear() - (now.getMonth() === 0 ? 1 : 0));
+  if (!Number.isInteger(year) || year < 2008 || year > now.getFullYear()) fail(`--year must be between 2008 and ${now.getFullYear()}`);
+  const out = resolve(opt.out ?? (opt.demo ? 'shipyear-demo' : `shipyear-${year}`));
+  const page = join(out, 'index.html'), list = join(out, 'projects.json'), cache = join(out, '.data.json');
+  mkdirSync(join(out, 'img'), { recursive: true });
+  const template = readFileSync(here('template.html'), 'utf8');
+  const finish = async data => {
+    writeFileSync(page, render(template, data));
+    console.log(`\nDone: ${data.projects.length} projects, ${data.projects.filter(p => p.url).length} live.\n  ${page}`);
+    if (!opt['no-open']) {
+      const [cmd, ...args] = { darwin: ['open'], win32: ['explorer'] }[process.platform] ?? ['xdg-open'];
+      await run(cmd, [...args, page]).catch(() => {});
+    }
+  };
+
+  if (opt.demo) {
+    const { projects, data } = readJson(here('demo.json'));
+    return finish(pageData(projects, data));
+  }
+
+  let data;
+  if (opt.build) {
+    if (!existsSync(cache) || !existsSync(list)) fail(`nothing to build in ${out}. Run shipyear without --build first.`);
+    data = readJson(cache);
+  } else {
+    await run('gh', ['auth', 'status', '--active']).catch(e => fail(e.code === 'ENOENT'
+      ? 'the GitHub CLI is missing. Install it from https://cli.github.com, then run: gh auth login' : 'you are not logged in to GitHub. Run: gh auth login'));
+    console.log(`Reading your ${year} on GitHub...`);
+    data = await scan(year, opt['include-private']);
+    saveJson(cache, data);
+  }
+  let projects = existsSync(list) ? readJson(list) : [];
+  if (!opt.build) saveJson(list, projects = mergeProjects(projects, data.repos, data.login));
+
+  const result = pageData(projects, data, opt.build || opt['include-private']);
+  const needed = [];
+  for (const p of result.projects) {
+    if (p.image || !p.url) continue;
+    p.image = `img/${new URL(p.url).hostname}-${createHash('sha1').update(p.url).digest('hex').slice(0, 6)}.png`;
+    if (opt.refresh || !existsSync(join(out, p.image))) needed.push(p);
+  }
+  const chrome = findChrome();
+  if (needed.length && !chrome) console.warn('No Chrome, Edge or Brave found, so there are no screenshots. Set CHROME_PATH to point to one.');
+  else if (needed.length) {
+    console.log(`Taking ${needed.length} screenshots...`);
+    await pool(needed, 5, p => shoot(chrome, p.url, join(out, p.image)));
+  }
+  for (const p of result.projects) if (p.image && !/^https?:/.test(p.image) && !existsSync(join(out, p.image))) {
+    console.warn(`  No image for ${p.title} (${p.image})`);
+    p.image = '';
+  }
+  await finish(result);
+  if (!opt.build) console.log(`\nCheck the links and titles in ${list}\nthen run: shipyear --build${opt.out ? ` --out ${opt.out}` : ''}${opt.year ? ` --year ${year}` : ''}`);
+  if (result.projects.some(p => p.private)) console.log('\nThis page names private repos. Check it before you share it.');
+}
+
+main().catch(e => fail(e.stderr?.trim() || e.message));
