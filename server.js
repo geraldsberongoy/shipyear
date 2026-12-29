@@ -3,12 +3,12 @@ import { createReadStream, existsSync, realpathSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, sep } from 'node:path';
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.pdf': 'application/pdf', '.zip': 'application/zip', '.mp4': 'video/mp4', '.txt': 'text/plain; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.pdf': 'application/pdf', '.zip': 'application/zip', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.txt': 'text/plain; charset=utf-8' };
 
 // Serves the page on this computer only. Actions need a key that never leaves the opened tab, so other sites cannot use them.
 export function serve({ out, port = 4729, actions }) {
   const key = randomBytes(24).toString('hex'), root = realpathSync(out) + sep;
-  const allowed = p => p === 'index.html' || /^(img|slides|share)\//.test(p) && !/[\\\0:]/.test(p) && p.split('/').every(part => part && !part.startsWith('.'));
+  const allowed = p => p === 'index.html' || /^(img|slides|share|audio)\//.test(p) && !/[\\\0:]/.test(p) && p.split('/').every(part => part && !part.startsWith('.'));
   const server = createServer(async (req, res) => {
     const { port: own } = server.address(), send = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
     for (const [k, v] of Object.entries({ 'cache-control': 'no-store', 'cross-origin-resource-policy': 'same-origin', 'x-frame-options': 'DENY', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' })) res.setHeader(k, v);

@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
-const FPS = 30;
+const FPS = 30, LOUD = 'loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100';
 const num = i => String(i + 1).padStart(2, '0');
 
 // Talks to Chrome over its debugging pipe, so no WebSocket or browser library is needed.
@@ -31,8 +31,8 @@ function launch(chrome, profile) {
     }
     if (data.length) chunks.push(data);
   });
-  const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
-    const key = ++id, timer = setTimeout(() => { waiting.delete(key); reject(new Error(`Chrome did not answer ${method}`)); }, 30000);
+  const send = (method, params = {}, sessionId, wait = 30000) => new Promise((resolve, reject) => {
+    const key = ++id, timer = setTimeout(() => { waiting.delete(key); reject(new Error(`Chrome did not answer ${method}`)); }, wait);
     const settle = fn => v => { clearTimeout(timer); fn(v); };
     waiting.set(key, { resolve: settle(resolve), reject: settle(reject) });
     proc.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + '\0');
@@ -40,14 +40,14 @@ function launch(chrome, profile) {
   const open = async (url, width, height, scale) => {
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
-    const cmd = (m, p) => send(m, p, sessionId);
+    const cmd = (m, p, wait) => send(m, p, sessionId, wait);
     await cmd('Page.enable');
     await cmd('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false });
     const loaded = new Promise(resolve => events.push({ method: 'Page.loadEventFired', session: sessionId, resolve }));
     await cmd('Page.navigate', { url });
     await loaded;
-    const js = async expression => {
-      const r = await cmd('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    const js = async (expression, wait) => {
+      const r = await cmd('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, wait);
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'page error');
       return r.result.value;
     };
@@ -157,12 +157,13 @@ export async function exportFiles({ chrome, page, out, captions, cards }) {
 
 export const hasFfmpeg = () => run('ffmpeg', ['-version']).then(() => true, () => false);
 
-export async function exportVideo({ chrome, page, out, progress = () => {} }) {
+export async function exportVideo({ chrome, page, out, bed, progress = () => {} }) {
   const share = join(out, 'share');
   await withChrome(chrome, async (browser, tmp) => {
     const frames = join(tmp, 'frames'), part = join(tmp, 'reel.mp4');
     mkdirSync(frames);
     const tabs = await Promise.all(Array.from({ length: 4 }, () => browser.open(`${pathToFileURL(page).href}#export=film`, 540, 960, 2)));
+    writeFileSync(join(tmp, 'sound.wav'), Buffer.from(await tabs[0].js('shipyear.sound()', 120000), 'base64'));
     const times = await tabs[0].js('shipyear.times'), settle = await tabs[0].js('shipyear.settle'), queue = [];
     let n = 0, done = 0;
     times.forEach((ms, slide) => { queue.push({ slide, start: n, count: Math.round(ms / 1000 * FPS) }); n += queue.at(-1).count; });
@@ -180,7 +181,8 @@ export async function exportVideo({ chrome, page, out, progress = () => {} }) {
         }
       }
     }));
-    const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-progress', 'pipe:1', '-framerate', String(FPS), '-i', join(frames, '%05d.jpg'), '-c:v', 'libx264', '-crf', '18', '-preset', 'medium',
+    const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-progress', 'pipe:1', '-framerate', String(FPS), '-i', join(frames, '%05d.jpg'), '-i', join(tmp, 'sound.wav'), ...(bed ? ['-i', bed] : []),
+      '-filter_complex', bed ? `[1:a]volume=1[n];[2:a]aresample=44100,volume=0.55,apad[b];[n][b]amix=inputs=2:duration=first:normalize=0,${LOUD}[a]` : `[1:a]${LOUD}[a]`, '-map', '0:v', '-map', '[a]', '-shortest', '-c:a', 'aac', '-b:a', '192k', '-c:v', 'libx264', '-crf', '18', '-preset', 'medium',
       '-vf', 'scale=in_range=pc:out_range=tv,format=yuv420p', '-movflags', '+faststart', part], { stdio: ['ignore', 'pipe', 'pipe'] });
     let err = '';
     ff.stderr.on('data', d => { err += d; });
