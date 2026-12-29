@@ -152,7 +152,7 @@ export async function exportShare({ chrome, page, out, captions, cards, log }) {
         await tab.js(`shipyear.show(${q.slide})`);
         let frame;
         for (let f = 0; f < q.count; f++) {
-          if (!frame || f / FPS * 1000 <= settle) { // nothing moves after this, so the last frame repeats
+          if (!frame || f / FPS * 1000 <= settle[q.slide]) { // nothing moves after this, so the last frame repeats
             await tab.js(`shipyear.seek(${f / FPS * 1000})`);
             frame = await tab.shot('jpeg');
           }
