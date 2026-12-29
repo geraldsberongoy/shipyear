@@ -1,5 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -116,7 +117,10 @@ export async function exportFiles({ chrome, page, out, captions, cards }) {
   mkdirSync(join(share, 'projects'), { recursive: true });
   for (const d of ['carousel', 'stories', 'wide']) rmSync(join(share, d), { recursive: true, force: true });
   rmSync(slides, { recursive: true, force: true });
-  rmSync(join(share, 'reel.mp4'), { force: true }); // it shows the previous version of the page
+  // A video stays until the page it was filmed from changes.
+  const mark = join(share, '.page'), now = createHash('sha1').update(readFileSync(page)).digest('hex');
+  if (!existsSync(mark) || readFileSync(mark, 'utf8') !== now) rmSync(join(share, 'reel.mp4'), { force: true });
+  writeFileSync(mark, now);
   mkdirSync(slides);
   for (const f of readdirSync(join(share, 'projects'))) if (/^\d\d-.*\.png$/.test(f)) rmSync(join(share, 'projects', f)); // keeps cards made with --project
   return withChrome(chrome, async (browser, tmp) => {
