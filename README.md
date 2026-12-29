@@ -42,9 +42,9 @@ To see a sample first, without logging in: `npx shipyear --demo`
 | Captions | Text for X, LinkedIn and Instagram |
 | Video | 1080×1920, with sound. Press **Make video**. It needs [ffmpeg](https://ffmpeg.org) and takes under a minute on most laptops |
 
-**Sound.** The story plays your data: squares ring as they land, your weeks become a melody, your streak climbs. Move over a square to hear that day. Turn it off with the speaker button or the `m` key. It is made in the browser, with no recordings.
+**Sound.** The story plays your data: squares ring as they land, your weeks become a melody, your streak climbs. Move over a square to hear that day. Turn it off with the speaker button or the `m` key. It is made in the browser from your data.
 
-**Your own music (optional).** With an [ElevenLabs](https://elevenlabs.io) key on a paid plan, the page can compose a track that plays under the squares and in the video. Set `ELEVENLABS_API_KEY`, or on a Mac save it in the keychain with `security add-generic-password -a "$USER" -s elevenlabs -w`. shipyear sends only a style and timing, never your projects. Their [music terms](https://elevenlabs.io/music-terms) apply to the track.
+**Recorded instruments (optional).** With an [ElevenLabs](https://elevenlabs.io) key, **Make sounds** replaces the built-in sound with recorded instruments, tuned and played by your data. On a paid plan the page can also compose a track that plays underneath. Set `ELEVENLABS_API_KEY`, or on a Mac save it in the keychain with `security add-generic-password -a "$USER" -s elevenlabs -w`. shipyear sends only a style and timing, never your projects. Their [sound](https://elevenlabs.io/creative-terms) and [music](https://elevenlabs.io/music-terms) terms apply: free plans have no commercial licence and ask for credit.
 
 To open the page again later, run `npx shipyear --build`. You can also open `shipyear-<year>/index.html` directly: downloads work, but editing and making the video need the command.
 
