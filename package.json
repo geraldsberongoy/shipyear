@@ -1,6 +1,6 @@
 {
   "name": "shipyear",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Everything you shipped on GitHub this year, with screenshots and live links. A Wrapped-style page built on your own machine.",
   "type": "module",
   "bin": {
